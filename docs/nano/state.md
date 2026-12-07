@@ -5,10 +5,44 @@
 
 ## Status saat ini
 
-- **Fase:** belum mulai (diskusi; belum memilih fase)
-- **Terakhir diperbarui:** 2026-11-23
+- **Fase:** perbaikan skill nano (BPMN) — toolchain baru selesai dibangun & diuji di
+  branch `feat/nano-bpmn-quality` (10/10 task plan selesai; UAT user OK); menunggu
+  final review reviewer + merge ke `main`
+- **Terakhir diperbarui:** 2026-12-07
 
 ## Yang sudah selesai
+
+- **2026-12-07** — **Perbaikan menyeluruh kualitas BPMN nano** (sasaran: skill itu
+  sendiri, feedback reviewer "tidak rapi & tidak akurat"):
+  - **Akar masalah diverifikasi:** koordinat DI ditulis manual oleh model (diagonal,
+    overlap, label meluber) + pembuatan satu lempar tanpa konfirmasi alur.
+  - **Toolchain baru self-contained** di `skills/nano/` (repo = sumber resmi; disalin
+    ke `~/.claude/skills/` via `./setup.sh`): parser outline (Node+Python), layout
+    engine deterministik (grid, lane baris, routing ortogonal, auto-size kotak),
+    generator XML BPMN, validator 10 aturan (Python stdlib), renderer PNG (bpmn-js
+    18.33.1 di-vendor + Playwright).
+  - **Alur wajib dua tahap** di SKILL.md: outline (`.outline.md` tabel Lanes/Steps/
+    Flows) → **konfirmasi user** → generate → validate (WAJIB 10/10 PASS) → render
+    → cek visual user. Out-of-scope (parallel/subprocess/callActivity/siklus kompleks)
+    → generator exit 2 tanpa file, berhenti di outline + arahan edit manual Camunda.
+  - **Test:** Python 27/27 OK · Node 15/15 OK · pipeline cross-bahasa (generate Node →
+    validate Python) 10/10 PASS.
+  - **Regenerasi kasus nyata `-v2`** (artefak v1 tidak ditimpa): `01-menilai-rekan-v2`
+    & `02-melihat-hasil-v2` (outline setia dari XML asli → validator 10/10 PASS → PNG
+    3120×2200). Test report: `docs/nano/contoh/BPMN-Quality-TestReport.md`.
+  - **UAT user 2026-12-07:** hasil visual diterima ("sudah lumayan rapi").
+  - Desain: `docs/superpowers/specs/2026-12-07-nano-bpmn-quality-design.md` · Plan:
+    `docs/superpowers/plans/2026-12-07-nano-bpmn-quality.md`.
+
+- **2026-11-23** — **Panduan integrasi tim dipublish ke Confluence** (permintaan user untuk
+  onboarding anggota tim): *"Panduan Penggunaan Claude Code & Skill nano"* di space **AT
+  (Avengers Team)**, di bawah parent **Project** (`1079738369`).
+  Halaman: `https://bsi-uii.atlassian.net/wiki/spaces/AT/pages/1424097282`.
+  Isi: apa itu Claude Code & nano · pasang Claude Code & login · prasyarat (wajib/opsional
+  tabel) · pasang nano (clone → `./setup.sh` → restart → verifikasi → `hai nano`) · mulai
+  proyek baru (salin `state.md`) · tiga pekerjaan nano + contoh percakapan · fitur penting ·
+  update · troubleshooting · tips. Format `atlas_doc_format`, full-width. Terverifikasi:
+  9×H2, 11×H3, 4 tabel, ter-render normal (bukan JSON).
 
 - **2026-11-23** — **Panduan integrasi tim dipublish ke Confluence** (permintaan user untuk
   onboarding anggota tim): *"Panduan Penggunaan Claude Code & Skill nano"* di space **AT
@@ -57,6 +91,27 @@
 - (kosong)
 
 ## Keputusan yang sudah disepakati
+
+- **2026-12-07** — **Keputusan kualitas BPMN (disetujui user + ruling eksekusi):**
+  - Sasaran perbaikan = **skill nano itu sendiri**; pekerjaan di **repo `skills/nano/`**
+    (bukan salinan `~/.claude` langsung), sinkron via `./setup.sh`.
+  - Pendekatan: **layout engine deterministik + alur dua tahap + validator otomatis**
+    (A1+B1+C1); koordinat bukan lagi tebakan model.
+  - **Label panjang → kotak menyesuaikan nama** (auto-size, target ≤ 2 baris); nama
+    tidak perlu dipendekkan.
+  - **Gateway merger (converging) didukung** — validator membedakan split (≥2 keluar,
+    wajib berlabel) vs converging (≥2 masuk, bebas label).
+  - **Pola out-of-scope → berhenti di outline** (parallel/inclusive gateway,
+    subprocess/callActivity, siklus kompleks): tidak digenerate setengah jadi; loop
+    spin-back sederhana tetap didukung.
+  - **Viewer bpmn-js di-vendor** ke `scripts/bpmn-viewer/` (offline); fallback CDN.
+  - **`render-bpmn.mjs` lama di skill `generating-confluence-docs` tidak disentuh**.
+  - **Versi berpasangan** outline+bpmn+png (`-v2`, `-v3`…), artefak lama tak ditimpa.
+  - Ruling eksekusi: `LAYOUT` tinggal di `bpmn-lib.mjs` (layout-bpmn re-export);
+    baseline geometri test = fixture `geometry-ok` (linear = salinan diagram lama yang
+    memang cacat, dipakai test struktur); rule 8 hanya cek node pihak ketiga (bukan
+    bounds lane); rule 10 hanya tipe task (label gateway/event dirender di luar kotak);
+    `detectOutOfScope` hanya pola blocking.
 
 - **2026-11-23** — **Skill nano (fase Dokumentasi / user manual) diperbarui menyeluruh** dengan
   pelajaran sesi ini. SKILL.md kini punya sub-bagian: **"Cover: logo + grafik latar"**,
