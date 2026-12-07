@@ -136,9 +136,135 @@ def check_structure(outline, bpmn):
     return checks
 
 
+# Parameter estimasi teks/ukuran — HARUS SINKRON dengan layout-bpmn.mjs (LAYOUT)
+# dan tabel "Parameter layout" di references/bpmn-outline-format.md.
+TEXT_PARAMS = {
+    'CHAR_W': 7.0, 'LINE_H': 15, 'PAD_X': 14, 'PAD_Y': 8,
+    'TASK_MIN_W': 100, 'TASK_MIN_H': 80, 'TASK_MAX_W': 240,
+    'GATEWAY': 50, 'EVENT': 36, 'GAP_X': 80, 'GAP_Y': 60,
+    'LANE_HEADER_W': 140, 'OVERLAP_MARGIN': 10,
+}
+
+# Tipe yang labelnya dirender DI DALAM kotak (bpmn-js) → rule 10 berlaku.
+TASK_TYPES = {'task', 'userTask', 'serviceTask', 'manualTask', 'businessRuleTask',
+              'sendTask', 'receiveTask', 'callActivity'}
+
+
+def _rect_intersects(a, b, margin=0.0):
+    """True bila rect a & b beririsan (strict, dengan margin pengikisan)."""
+    ax1, ay1, ax2, ay2 = a['x'], a['y'], a['x'] + a['w'], a['y'] + a['h']
+    bx1, by1, bx2, by2 = b['x'], b['y'], b['x'] + b['w'], b['y'] + b['h']
+    return ax2 > bx1 + margin and bx2 > ax1 + margin and ay2 > by1 + margin and by2 > ay1 + margin
+
+
+def _seg_crosses_rect(p1, p2, r):
+    """Segmen ortogonal (p1→p2) memotong interior rect r?"""
+    (x1, y1), (x2, y2) = p1, p2
+    rx1, ry1, rx2, ry2 = r['x'], r['y'], r['x'] + r['w'], r['y'] + r['h']
+    if x1 == x2:                                   # vertikal
+        return (rx1 < x1 < rx2) and (min(y1, y2) < ry2 and max(y1, y2) > ry1)
+    if y1 == y2:                                   # horizontal
+        return (ry1 < y1 < ry2) and (min(x1, x2) < rx2 and max(x1, x2) > rx1)
+    return False                                   # diagonal ditangani rule 7
+
+
 def check_geometry(outline, bpmn):
-    """Aturan 6-10 (geometri DI) — diisi Task 4."""
-    return []
+    """Aturan 6-10 (geometri DI). Lane tanpa DI di-skip di rule 9 (Ruling T4)."""
+    checks = []
+    p = TEXT_PARAMS
+    eps = 1e-6
+    shapes = bpmn['shape_of']
+    node_ids = set(bpmn['flow_nodes'])
+    node_shapes = {i: shapes[i] for i in node_ids if i in shapes}
+    lane_shapes = {i: shapes[i] for i in shapes if i not in node_ids}  # lane/pool/pool lain DI
+    flow_src_tgt = {f['id']: (f['source'], f['target']) for f in bpmn['flows']}
+
+    # 6 — tidak ada dua shape node beririsan; sesama lane juga tidak boleh.
+    M = p['OVERLAP_MARGIN']
+    overlaps = []
+    items = sorted(node_shapes.items())
+    for i in range(len(items)):
+        for j in range(i + 1, len(items)):
+            a, b = items[i], items[j]
+            if _rect_intersects(a[1], b[1], M):
+                overlaps.append('%s ↔ %s' % (a[0], b[0]))
+    litems = sorted(lane_shapes.items())
+    for i in range(len(litems)):
+        for j in range(i + 1, len(litems)):
+            if _rect_intersects(litems[i][1], litems[j][1], M):
+                overlaps.append('lane %s ↔ %s' % (litems[i][0], litems[j][0]))
+    if overlaps:
+        checks.append({'rule': 6, 'ok': False, 'msg': 'shape beririsan (margin %g): %s' % (M, '; '.join(overlaps))})
+    else:
+        checks.append({'rule': 6, 'ok': True, 'msg': 'tidak ada shape beririsan'})
+
+    # 7 — semua edge ortogonal (tiap pasangan waypoint berbagi x atau y).
+    diag = []
+    for e in bpmn['edges']:
+        wps = e['waypoints']
+        for i in range(1, len(wps)):
+            (x1, y1), (x2, y2) = wps[i - 1], wps[i]
+            if abs(x1 - x2) > eps and abs(y1 - y2) > eps:
+                diag.append('%s (seg %d)' % (e['flow'], i))
+                break
+    if diag:
+        checks.append({'rule': 7, 'ok': False, 'msg': 'edge diagonal — hanya H/V diizinkan: %s' % ', '.join(diag)})
+    else:
+        checks.append({'rule': 7, 'ok': True, 'msg': 'semua edge ortogonal'})
+
+    # 8 — segmen edge tidak menembus node-shape pihak ketiga (bukan source/target-nya).
+    crossings = []
+    for e in bpmn['edges']:
+        st = flow_src_tgt.get(e['flow'], ())
+        wps = e['waypoints']
+        for i in range(1, len(wps)):
+            for nid, r in node_shapes.items():
+                if nid in st:
+                    continue
+                if _seg_crosses_rect(wps[i - 1], wps[i], r):
+                    crossings.append('%s menembus %s' % (e['flow'], nid))
+    if crossings:
+        checks.append({'rule': 8, 'ok': False, 'msg': 'edge melintasi shape: %s' % '; '.join(sorted(set(crossings)))})
+    else:
+        checks.append({'rule': 8, 'ok': True, 'msg': 'tidak ada edge menembus shape'})
+
+    # 9 — node berada dalam bounds lane-nya (lane tanpa DI di-skip).
+    outside = []
+    for nid, lane_id in bpmn['lane_of'].items():
+        lane_r = lane_shapes.get(lane_id)
+        node_r = node_shapes.get(nid)
+        if lane_r is None or node_r is None:
+            continue
+        inside = (node_r['x'] >= lane_r['x'] - eps and node_r['y'] >= lane_r['y'] - eps and
+                  node_r['x'] + node_r['w'] <= lane_r['x'] + lane_r['w'] + eps and
+                  node_r['y'] + node_r['h'] <= lane_r['y'] + lane_r['h'] + eps)
+        if not inside:
+            outside.append(nid)
+    if outside:
+        checks.append({'rule': 9, 'ok': False, 'msg': 'node di luar lane-nya: %s' % ', '.join(sorted(outside))})
+    else:
+        checks.append({'rule': 9, 'ok': True, 'msg': 'semua node di dalam lane-nya'})
+
+    # 10 — label task muat di kotak (estimasi; gateway/event dirender di luar kotak).
+    cols_of = lambda w: max(1, int((w - p['PAD_X']) // p['CHAR_W']))
+    overflow = []
+    for nid, node in bpmn['flow_nodes'].items():
+        if node['type'] not in TASK_TYPES or not (node.get('name') or ''):
+            continue
+        r = node_shapes.get(nid)
+        if r is None:
+            continue
+        name = node['name']
+        cols = cols_of(r['w'])
+        lines = max(1, -(-len(name) // cols))          # ceil
+        if lines * p['LINE_H'] + p['PAD_Y'] > r['h']:
+            overflow.append('%s (%d char, %d×%g)' % (nid, len(name), r['w'], r['h']))
+    if overflow:
+        checks.append({'rule': 10, 'ok': False, 'msg': 'label tidak muat: %s' % '; '.join(overflow)})
+    else:
+        checks.append({'rule': 10, 'ok': True, 'msg': 'semua label task muat di kotak'})
+
+    return checks
 
 
 def run_checks(outline_text, bpmn_text):

@@ -15,6 +15,10 @@ def errors(o, b):
     return [c for c in run_checks(o, b) if not c['ok']]
 
 
+def load(name):
+    return open(os.path.join(FIX, name), encoding='utf-8').read()
+
+
 def ok_by_rule(o, b, rule):
     checks = run_checks(o, b)
     return next((c for c in checks if c['rule'] == rule), None)
@@ -103,11 +107,14 @@ def add_foreign_flow(xml):
 
 class TestValidateStructure(unittest.TestCase):
     def setUp(self):
-        self.o = open(os.path.join(FIX, 'linear.outline.md')).read()
-        self.b = open(os.path.join(FIX, 'linear.bpmn')).read()
+        self.o = load('linear.outline.md')
+        self.b = load('linear.bpmn')
 
     def test_valid_pair_passes_rules_1_5(self):
-        self.assertEqual(errors(self.o, self.b), [])
+        # scope test ini aturan struktur 1-5 saja — geometri linear (8/10) memang
+        # jelek (salinan diagram lama) dan diuji test_validate_geometry.
+        bad = [c for c in run_checks(self.o, self.b) if not c['ok'] and c['rule'] <= 5]
+        self.assertEqual(bad, [])
 
     def test_missing_edge_di_fails_rule1(self):
         b = strip_edge(self.b, 'Flow_1')
