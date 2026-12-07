@@ -1,0 +1,107 @@
+// bpmn-lib.mjs — pustaka inti BPMN nano (Node): parser outline Markdown.
+// Mirror dari skills/nano/scripts/bpmn_lib.py (parse_outline) — bentuk data sama.
+// Format outline: references/bpmn-outline-format.md (saat dibuat).
+
+export class OutlineError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'OutlineError';
+  }
+}
+
+const cells = (line) =>
+  line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+
+const isSeparator = (cs) =>
+  cs.length > 0 && cs.every((c) => c === '' || /^:?-+:?$/.test(c)) && cs.some((c) => c.includes('-'));
+
+class TableReader {
+  constructor(lineno, headerCells) {
+    this.lineno = lineno;
+    this.cols = {};
+    headerCells.forEach((name, i) => {
+      let key = name.toLowerCase();
+      if (key.startsWith('label')) key = 'label';   // 'Label' / 'Label (untuk gateway)'
+      this.cols[key] = i;
+    });
+  }
+
+  row(lineno, cs) {
+    const keys = Object.keys(this.cols);
+    if (cs.length < keys.length) {
+      throw new OutlineError(
+        `baris ${lineno}: jumlah kolom (${cs.length}) kurang dari header (${keys.length} kolom)`);
+    }
+    const row = {};
+    for (const k of keys) {
+      const v = cs[this.cols[k]];
+      row[k] = v === '' ? null : v;
+    }
+    return row;
+  }
+}
+
+export function parseOutline(text) {
+  const lines = text.split('\n');
+  let title = '';
+  const lanes = [], steps = [], flows = [];
+  const laneIds = new Set(), stepIds = new Set();
+  let section = null, table = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const lineno = i + 1;
+    const line = lines[i].trim();
+    if (!line || line.startsWith('>')) continue;               // kosong / catatan persetujuan
+    if (line.startsWith('# ') && !line.startsWith('## ') && !title) {
+      title = line.slice(2).trim();                            // H1 judul (sekali)
+      continue;
+    }
+    if (line.startsWith('## ')) {
+      const name = line.slice(3).trim().toLowerCase();
+      if (name === 'lanes' || name === 'steps' || name === 'flows') {
+        section = name;
+        table = null;
+      } else {
+        section = null;
+      }
+      continue;
+    }
+    if (!line.startsWith('|')) continue;
+    const cs = cells(line);
+    if (isSeparator(cs)) continue;
+    if (table === null) {
+      table = new TableReader(lineno, cs);                     // baris pertama = header
+      continue;
+    }
+    const row = table.row(lineno, cs);
+    if (section === 'lanes') {
+      const laneId = row.lane;
+      if (!laneId) throw new OutlineError(`baris ${lineno}: kolom Lane kosong`);
+      lanes.push({ id: laneId, name: row.aktor || row.actor || row.name || null });
+      laneIds.add(laneId);
+    } else if (section === 'steps') {
+      const id = row.id;
+      if (!id) throw new OutlineError(`baris ${lineno}: kolom ID kosong`);
+      steps.push({ id, lane: row.lane, type: row.tipe || row.type, name: row.nama || row.name });
+      stepIds.add(id);
+    } else if (section === 'flows') {
+      flows.push({ from: row.dari || row.from, to: row.ke || row.to, label: row.label });
+    }
+  }
+
+  // Validasi silang: lane & node yang dirujuk harus terdaftar (mirror Python).
+  steps.forEach((s, i) => {
+    if (!laneIds.has(s.lane)) {
+      throw new OutlineError(`baris (Steps #${i + 1}): lane '${s.lane}' tidak ada di tabel Lanes`);
+    }
+  });
+  flows.forEach((f, i) => {
+    for (const side of ['from', 'to']) {
+      if (!stepIds.has(f[side])) {
+        throw new OutlineError(`baris (Flows #${i + 1}): node '${f[side]}' tidak ada di tabel Steps`);
+      }
+    }
+  });
+
+  return { title, lanes, steps, flows };
+}
