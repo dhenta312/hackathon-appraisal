@@ -6,9 +6,10 @@
 
 import os
 import sys
+import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bpmn_lib import parse_outline, parse_bpmn  # noqa: E402
+from bpmn_lib import OutlineError, parse_outline, parse_bpmn  # noqa: E402
 
 
 def _norm(label):
@@ -286,7 +287,14 @@ def main(argv):
     except OSError as e:
         print('Gagal membaca berkas: %s' % e, file=sys.stderr)
         return 1
-    checks = run_checks(outline_text, bpmn_text)
+    try:
+        checks = run_checks(outline_text, bpmn_text)
+    except OutlineError as e:          # pesan satu baris — bukan traceback (review #7)
+        print('Outline tidak valid: %s' % e, file=sys.stderr)
+        return 1
+    except ET.ParseError as e:
+        print('XML BPMN tidak valid: %s' % e, file=sys.stderr)
+        return 1
     all_ok = True
     for c in sorted(checks, key=lambda c: c['rule']):
         mark = 'PASS' if c['ok'] else 'FAIL'

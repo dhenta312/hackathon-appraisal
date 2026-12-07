@@ -138,23 +138,11 @@
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1"><di:waypoint x="216" y="98" /><di:waypoint x="256" y="98" /><di:waypoint x="256" y="120" /><di:waypoint x="296" y="120" /></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2"><di:waypoint x="536" y="120" /><di:waypoint x="576" y="120" /><di:waypoint x="576" y="376" /><di:waypoint x="616" y="376" /></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3"><di:waypoint x="736" y="376" /><di:waypoint x="776" y="376" /><di:waypoint x="776" y="361" /><di:waypoint x="816" y="361" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4"><di:waypoint x="866" y="361" /><di:waypoint x="906" y="361" /><di:waypoint x="906" y="354" /><di:waypoint x="946" y="354" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNLabel id="Flow_4_label">
-        <dc:Bounds x="831" y="354" width="110" height="14" />
-      </bpmndi:BPMNLabel>
-      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5"><di:waypoint x="866" y="361" /><di:waypoint x="906" y="361" /><di:waypoint x="906" y="120" /><di:waypoint x="946" y="120" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNLabel id="Flow_5_label">
-        <dc:Bounds x="831" y="354" width="110" height="14" />
-      </bpmndi:BPMNLabel>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4"><di:waypoint x="866" y="361" /><di:waypoint x="906" y="361" /><di:waypoint x="906" y="354" /><di:waypoint x="946" y="354" /><bpmndi:BPMNLabel><dc:Bounds x="831" y="354" width="110" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5"><di:waypoint x="866" y="361" /><di:waypoint x="906" y="361" /><di:waypoint x="906" y="120" /><di:waypoint x="946" y="120" /><bpmndi:BPMNLabel><dc:Bounds x="831" y="372" width="110" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6"><di:waypoint x="1196" y="120" /><di:waypoint x="1236" y="120" /><di:waypoint x="1236" y="105" /><di:waypoint x="1276" y="105" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7"><di:waypoint x="1326" y="105" /><di:waypoint x="1366" y="105" /><di:waypoint x="1366" y="120" /><di:waypoint x="1406" y="120" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNLabel id="Flow_7_label">
-        <dc:Bounds x="1291" y="98" width="110" height="14" />
-      </bpmndi:BPMNLabel>
-      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8"><di:waypoint x="1326" y="105" /><di:waypoint x="1366" y="105" /><di:waypoint x="1366" y="238" /><di:waypoint x="1406" y="238" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNLabel id="Flow_8_label">
-        <dc:Bounds x="1291" y="98" width="110" height="14" />
-      </bpmndi:BPMNLabel>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7"><di:waypoint x="1326" y="105" /><di:waypoint x="1366" y="105" /><di:waypoint x="1366" y="120" /><di:waypoint x="1406" y="120" /><bpmndi:BPMNLabel><dc:Bounds x="1291" y="98" width="110" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8"><di:waypoint x="1326" y="105" /><di:waypoint x="1366" y="105" /><di:waypoint x="1366" y="238" /><di:waypoint x="1406" y="238" /><bpmndi:BPMNLabel><dc:Bounds x="1291" y="116" width="110" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9"><di:waypoint x="1586" y="120" /><di:waypoint x="1626" y="120" /><di:waypoint x="1626" y="376" /><di:waypoint x="1666" y="376" /></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10"><di:waypoint x="1796" y="376" /><di:waypoint x="1836" y="376" /><di:waypoint x="1836" y="354" /><di:waypoint x="1876" y="354" /></bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>

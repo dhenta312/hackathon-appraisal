@@ -28,17 +28,20 @@ function parseArgs(argv) {
   return { files, out };
 }
 
-// Deteksi lokasi playwright (C3 — parametrik, tanpa path tunggal hardcoded wajib).
+// Deteksi lokasi playwright (C3 — portabel, review #6): cwd repo target dulu,
+// lalu resolve dari lokasi skill, fallback proyek lain / env / npm global.
 function requirePlaywright() {
   const candidates = [
-    () => 'playwright',                                                        // cwd / global
+    () => join(process.cwd(), 'node_modules', 'playwright'),   // node_modules repo target (cwd)
+    () => 'playwright',                                        // resolve dari lokasi skrip
     () => join(homedir(), 'Documents/Belajar_VS_Code/App_Purnatugas/frontend/node_modules/playwright'),
     ...(process.env.PLAYWRIGHT ? [() => process.env.PLAYWRIGHT] : []),
+    () => join(execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim(), 'playwright'),
   ];
   for (const c of candidates) {
     try {
       return createRequire(import.meta.url)(c());
-    } catch { /* lokasi berikutnya */ }
+    } catch { /* kandidat berikutnya */ }
   }
   console.error('playwright tidak ditemukan. Pasang salah satu:\n' +
     '  - npm i playwright (di repo target) + npx playwright install chromium\n' +
@@ -56,11 +59,13 @@ for (const f of files) {
 mkdirSync(out, { recursive: true });
 
 // viewer-input.js — konten inline (menghindari fetch file:// yang diblokir Chrome).
+// Ditulis ke direktori --out (bukan folder skill — review #5) lalu di-inject
+// via page.addScriptTag.
 const entries = files.map((f) => ({
   name: basename(f).replace(/\.bpmn$/i, ''),
   content: readFileSync(f, 'utf8'),
 }));
-const inputPath = join(VIEWER_DIR, 'viewer-input.js');
+const inputPath = join(out, 'viewer-input.js');
 writeFileSync(inputPath, `window.BPMN_FILES = ${JSON.stringify(entries)};\n`, 'utf8');
 
 const { chromium } = requirePlaywright();
@@ -68,6 +73,9 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 1200 }, deviceScaleFactor: 2 });
 page.on('pageerror', (e) => console.error('[pageerror]', e.message));
 
+// viewer-input di-inject via addInitScript — dijamin jalan SEBELUM IIFE viewer
+// membaca window.BPMN_FILES (race saat addScriptTag setelah 'load').
+await page.addInitScript({ path: inputPath });
 await page.goto(`file://${VIEWER_DIR}/viewer.html`, { waitUntil: 'load' });
 await page.waitForFunction(() => typeof window.__READY !== 'undefined', { timeout: 60000 });
 const ready = await page.evaluate(() => window.__READY);

@@ -146,22 +146,26 @@ export function buildLayout(parsed) {
     posOf.set(s.id, { ...shape, cy: sy + h / 2 });
   }
 
-  // Routing orthogonal: keluar kanan source, masuk kiri target; belok di mx tengah gap.
+  // Routing orthogonal: keluar kanan source, masuk kiri target.
+  // - lurus bila sejajar & bertetangga;
+  // - L-shape di mx tengah gap utk kolom bertetangga (vertikal di koridor antar-kolom);
+  // - KORIDOR BAWAH utk edge lintas-kolom (lompat ≥2 kolom — vertikal di mx tengah bisa
+  //   menembus node kolom yang dilompati, temuan review Critical #1) dan utk spin-back.
   const edges = flows.map((f, i) => {
     const s = posOf.get(f.from), t = posOf.get(f.to);
     const sx2 = s.x + s.w, scy = s.cy;
     const tx1 = t.x, tcy = t.cy;
+    const cs = col.get(f.from), ct = col.get(f.to);
     let waypoints;
     if (tx1 > sx2 && Math.abs(scy - tcy) < 0.5) {
       waypoints = [[sx2, scy], [tx1, tcy]];                             // lurus horizontal
-    } else if (tx1 > sx2) {
+    } else if (tx1 > sx2 && ct - cs === 1) {
       const mx = (sx2 + tx1) / 2;                                       // L-shape di tengah gap
       waypoints = [[sx2, scy], [mx, scy], [mx, tcy], [tx1, tcy]];
     } else {
-      // balik ke kiri (loop spin-back): koridor di bawah kedua node (Ruling T6: didukung)
-      const bx = sx2 + 30;
-      const by = Math.max(s.y + s.h, t.y + t.h) + P.GAP_Y / 2;
-      const kx = Math.max(t.x - 30, MARGIN / 2);
+      const bx = sx2 + 30;                                              // koridor bawah semua node
+      const by = Math.max(...shapes.map((sh) => sh.y + sh.h)) + P.GAP_Y / 2;
+      const kx = Math.max(tx1 - 30, MARGIN / 2);
       waypoints = [[sx2, scy], [bx, scy], [bx, by], [kx, by], [kx, tcy], [tx1, tcy]];
     }
     return { id: `Flow_${i + 1}`, source: f.from, target: f.to, label: f.label || null, waypoints };
@@ -190,27 +194,28 @@ export function detectOutOfScope(parsed) {
       problems.push(`'${s.id}': call activity/subprocess tidak didukung auto-layout — edit manual di Camunda`);
     }
   }
-  // Siklus non-trivial: Kahn tidak habis → ada komponen bersiklus (>1 node saling menunggu).
-  const indeg = new Map(parsed.steps.map((s) => [s.id, 0]));
+  // Siklus: DFS hitung back-edge. ≤1 back-edge = spin-back sederhana (didukung —
+  // diroute koridor bawah); ≥2 = siklus kompleks → keluar scope (C5, keputusan #2).
   const succs = new Map(parsed.steps.map((s) => [s.id, []]));
   for (const f of parsed.flows) {
-    if (succs.has(f.from) && indeg.has(f.to)) {
-      succs.get(f.from).push(f.to);
-      indeg.set(f.to, indeg.get(f.to) + 1);
-    }
+    if (succs.has(f.from)) succs.get(f.from).push(f.to);
   }
-  const deg = new Map(indeg);
-  const q = [...deg.entries()].filter(([, d]) => d === 0).map(([id]) => id);
-  while (q.length) {
-    const n = q.shift();
-    for (const m of succs.get(n)) {
-      deg.set(m, deg.get(m) - 1);
-      if (deg.get(m) === 0) q.push(m);
+  const state = new Map();          // 1 = di stack, 2 = selesai
+  const backEdges = [];
+  const dfs = (u) => {
+    state.set(u, 1);
+    for (const v of succs.get(u) || []) {
+      if (!state.has(v)) dfs(v);
+      else if (state.get(v) === 1) backEdges.push([u, v]);
     }
+    state.set(u, 2);
+  };
+  for (const s of parsed.steps) {
+    if (!state.has(s.id)) dfs(s.id);
   }
-  const cyclic = [...deg.entries()].filter(([, d]) => d > 0).map(([id]) => id);
-  if (cyclic.length > 1) {
-    problems.push(`alur membentuk siklus kompleks (${cyclic.join(', ')}) — edit manual di Camunda`);
+  if (backEdges.length >= 2) {
+    const nodes = [...new Set(backEdges.flat())];
+    problems.push(`alur membentuk siklus kompleks (${backEdges.length} back-edge: ${nodes.join(', ')}) — edit manual di Camunda`);
   }
   return problems;
 }

@@ -20,7 +20,7 @@
   <pre id="err"></pre>
   <script src="bpmn-viewer.production.min.js"
           onerror="var s=document.createElement('script');s.src='https://unpkg.com/bpmn-js@latest/dist/bpmn-viewer.production.min.js';document.head.appendChild(s);"></script>
-  <script src="viewer-input.js"></script>
+  <!-- viewer-input.js di-inject renderer via page.addScriptTag (direktori --out) -->
   <script>
     (async () => {
       const page = document.getElementById('page');

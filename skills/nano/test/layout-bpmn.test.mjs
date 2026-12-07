@@ -75,4 +75,49 @@ test('detectOutOfScope flags parallel/subprocess; valid → kosong', () => {
   assert.ok(detectOutOfScope(bad).length > 0);
   assert.deepEqual(detectOutOfScope(branchParsed()), []);
   assert.deepEqual(detectOutOfScope(nestedParsed()), []);
+  assert.deepEqual(detectOutOfScope(parseOutline(fixture('spin-back'))), [],
+    'spin-back sederhana (1 back-edge) MASUK scope (SKILL.md & keputusan desain)');
+});
+
+test('detectOutOfScope blocks siklus kompleks (≥2 back-edge) & lapor hanya node siklus', () => {
+  const o = parseOutline(`# BPMN Outline — Uji: multi-loop
+## Lanes
+| Lane | Aktor |
+|------|-------|
+| L1 | Tim |
+## Steps
+| ID | Lane | Tipe | Nama |
+|----|------|------|------|
+| S | L1 | start | Mulai |
+| G1 | L1 | gateway | G1 |
+| A | L1 | task | A |
+| G2 | L1 | gateway | G2 |
+| B | L1 | task | B |
+| E | L1 | end | Selesai |
+## Flows
+| Dari | Ke | Label (untuk gateway) |
+|------|----|------------------------|
+| S | G1 | |
+| G1 | A | Ya |
+| A | G1 | |
+| G1 | G2 | Ulang |
+| G2 | B | Ya |
+| B | G2 | |
+| G2 | E | Tidak |
+`);
+  const problems = detectOutOfScope(o);
+  assert.ok(problems.length > 0, 'dua back-edge = siklus kompleks → harus diblok');
+  assert.ok(problems.join(' ').includes('G1'), 'pesan menyebut node siklus');
+  assert.ok(!problems.join(' ').includes('| E'), 'node downstream E bukan anggota siklus');
+});
+
+test('branch beda panjang: edge lintas-kolom di-route koridor bawah (orthogonal)', () => {
+  const L = buildLayout(parseOutline(fixture('branch-uneven')));
+  // B (col 2) → M (col 4) melompati kolom C — harus lewat koridor bawah, bukan mx tengah
+  const cross = L.edges.find((e) => e.source === 'B' && e.target === 'M');
+  assert.ok(cross, 'edge B→M ada');
+  assert.ok(cross.waypoints.length >= 4, 'lintas-kolom minimal 4 waypoint (koridor)');
+  const maxY = Math.max(...L.shapes.map((sh) => sh.y + sh.h));
+  const corridorY = cross.waypoints.find(([x, y]) => y > maxY);
+  assert.ok(corridorY, `segmen koridor harus di bawah semua node (maxY=${maxY})`);
 });

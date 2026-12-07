@@ -50,5 +50,11 @@ branch `feat/nano-bpmn-quality` · **Scope:** Task 10 plan
 > melihat PNG. Verifikasi di atas bersifat struktural/numerik (validator) — kerapian
 > visual akhir dikonfirmasi oleh user pada langkah UAT (lihat `docs/nano/state.md`).
 
+**Regenerasi 2026-12-07 (pasca final review):** generator diperbaiki (label gateway kini
+diposisikan oleh `BPMNLabel` yang dihormati bpmn-js — sebelumnya dirender di posisi
+default; edge lintas-kolom kini diroute koridor bawah). Kedua `-v2` di-regenerate
+in-place dengan generator terbaru → validator tetap **10/10 PASS**; versi lama tetap
+terjaga di git history. Suite: Python 30/30 OK · Node 20/20 OK.
+
 Artefak v1 (`01-menilai-rekan.bpmn/png`, `02-melihat-hasil.bpmn/png`) **tidak ditimpa** —
 versi baru berpasangan `-v2` (outline + bpmn + png).

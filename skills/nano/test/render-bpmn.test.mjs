@@ -23,3 +23,12 @@ test('render-bpmn renders multiple files with paired names', () => {
   assert.ok(existsSync(join(dir, 'geometry-ok.png')));
   assert.ok(existsSync(join(dir, 'linear.png')));
 });
+
+test('viewer-input.js ditulis ke --out, BUKAN ke folder skill (tidak mengotori repo)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bpmn-render-'));
+  execFileSync('node', ['skills/nano/scripts/render-bpmn.mjs',
+    '--files', 'skills/nano/test/fixtures/geometry-ok.bpmn', '--out', dir], { stdio: 'pipe' });
+  assert.ok(existsSync(join(dir, 'viewer-input.js')), 'viewer-input.js ada di --out');
+  const inSkill = 'skills/nano/scripts/bpmn-viewer/viewer-input.js';
+  assert.ok(!existsSync(inSkill), 'viewer-input.js TIDAK boleh ditulis ke folder skill');
+});

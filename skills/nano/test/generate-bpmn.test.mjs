@@ -58,6 +58,23 @@ test('out-of-scope stops without output (exit 2)', () => {
   assert.ok(!existsSync(out), 'file TIDAK boleh ditulis');
 });
 
+test('BPMNLabel ada DI DALAM BPMNEdge (anak edge, bukan sibling) & bounds tidak duplikat', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bpmn-'));
+  const out = join(dir, 'o.bpmn');
+  execFileSync('node', [...GEN, 'skills/nano/test/fixtures/branch-cross-lane.outline.md', '-o', out]);
+  const xml = readFileSync(out, 'utf8');
+  // label harus anak BPMNEdge: setiap BPMNLabel ada sebelum </bpmndi:BPMNEdge>
+  const edgeBlocks = xml.match(/<bpmndi:BPMNEdge[^>]*>[\s\S]*?<\/bpmndi:BPMNEdge>/g) || [];
+  const labelsInEdges = edgeBlocks.filter((b) => b.includes('BPMNLabel')).length;
+  const labelsTotal = (xml.match(/<bpmndi:BPMNLabel/g) || []).length;
+  assert.ok(labelsTotal > 0, 'ada label');
+  assert.equal(labelsInEdges, labelsTotal, 'semua BPMNLabel harus di dalam BPMNEdge (schema-valid)');
+  // dua cabang split yang segmen pertamanya sama → bounds label tidak identik (tidak bertumpuk)
+  const bounds = [...xml.matchAll(/<bpmndi:BPMNLabel[^>]*>\s*<dc:Bounds x="([-\d.]+)" y="([-\d.]+)"/g)]
+    .map((m) => `${m[1]},${m[2]}`);
+  assert.equal(new Set(bounds).size, bounds.length, `bounds label duplikat: ${bounds.join(' | ')}`);
+});
+
 test('escaped names survive roundtrip', () => {
   const dir = mkdtempSync(join(tmpdir(), 'bpmn-'));
   const out = join(dir, 'e.bpmn');
