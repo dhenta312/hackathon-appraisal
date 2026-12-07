@@ -27,8 +27,11 @@ export class OutlineError extends Error {
   }
 }
 
-const cells = (line) =>
-  line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+const cells = (line) => {
+  const protectedLine = line.trim().replace(/\\\|/g, '\x00');   // '\|' = pipe literal
+  return protectedLine.replace(/^\|/, '').replace(/\|$/, '').split('|')
+    .map((c) => c.trim().replace(/\x00/g, '|'));
+};
 
 const isSeparator = (cs) =>
   cs.length > 0 && cs.every((c) => c === '' || /^:?-+:?$/.test(c)) && cs.some((c) => c.includes('-'));

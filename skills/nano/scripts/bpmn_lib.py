@@ -20,8 +20,9 @@ class OutlineError(Exception):
 
 
 def _cells(line):
-    """Baris '| a | b |' → ['a', 'b'] (strip tiap sel)."""
-    return [c.strip() for c in line.strip().strip('|').split('|')]
+    """Baris '| a | b |' → ['a', 'b'] (strip tiap sel; '\\|' = pipe literal)."""
+    protected = line.strip().replace('\\|', '\x00')      # lindungi pipe escaped dari split/strip
+    return [c.strip().replace('\x00', '|') for c in protected.strip('|').split('|')]
 
 
 def _is_separator(cells):
@@ -132,11 +133,15 @@ def parse_bpmn(xml_text):
     lanes = {}
     shape_of = {}
     edges = []
+    participant_ids = set()
 
     for elem in root.iter():
         tag = _local(elem.tag)
         if tag == 'process':
             process_id = elem.get('id', '')
+        elif tag == 'participant':
+            if elem.get('id'):
+                participant_ids.add(elem.get('id'))
         elif tag in FLOW_NODE_TAGS:
             flow_nodes[elem.get('id')] = {'type': FLOW_NODE_TAGS[tag], 'name': elem.get('name', '')}
         elif tag == 'sequenceFlow':
@@ -161,4 +166,5 @@ def parse_bpmn(xml_text):
                 edges.append({'flow': be, 'waypoints': wps})
 
     return {'process_id': process_id, 'flow_nodes': flow_nodes, 'lane_of': lane_of,
-            'lanes': lanes, 'flows': flows, 'shape_of': shape_of, 'edges': edges}
+            'lanes': lanes, 'flows': flows, 'shape_of': shape_of, 'edges': edges,
+            'participant_ids': participant_ids}

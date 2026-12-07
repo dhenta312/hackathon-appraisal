@@ -167,3 +167,14 @@
   - **Tawaran Confluence tetap wajib** — format dokumen (Word/Excel/PPT/PDF) dan publish
     Confluence adalah dua tawaran terpisah; tawaran document-skills tidak boleh
     menggantikan/menggeser tawaran Confluence (ditegaskan di checklist #4 & fase Dokumentasi).
+
+- **2026-12-07 (lanjutan)** — **11 deferred minors dari final review dirapikan semua**
+  (branch `fix/nano-bpmn-minors`): cap auto-size tepat 240 · dead-code rule-2 dihapus
+  (split tanpa label sisi outline tetap tertangkap) · rule 5 kini cek nama & tipe node
+  + tolak flow duplikat · participant (pool) kini punya DI shape — frame pool dirender &
+  siap edit lanjutan Camunda · `bpmn.css` duplikat dihapus · renderer memberi pesan
+  RENDER GAGAL terbaca (tanpa timeout mentah) · generator tipe tak dikenal & id prefiks
+  internal → pesan satu baris · `fileURLToPath` · test negatif rule 4 & auto-size ekstrem ·
+  CDN fallback di-pin 18.33.1 (sinkron dist) · parser (py+js) dukung escape `\|`.
+  Suite: Python 35/35 · Node 25/25. Kedua `-v2` di-regenerate (frame pool ikut) →
+  10/10 PASS. Deferred minors: habis.

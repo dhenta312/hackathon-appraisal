@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -31,4 +31,21 @@ test('viewer-input.js ditulis ke --out, BUKAN ke folder skill (tidak mengotori r
   assert.ok(existsSync(join(dir, 'viewer-input.js')), 'viewer-input.js ada di --out');
   const inSkill = 'skills/nano/scripts/bpmn-viewer/viewer-input.js';
   assert.ok(!existsSync(inSkill), 'viewer-input.js TIDAK boleh ditulis ke folder skill');
+});
+
+test('XML invalid → exit 1 dengan pesan RENDER ERROR yang terbaca', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bpmn-render-'));
+  const bad = join(dir, 'bad.bpmn');
+  writeFileSync(bad, 'ini bukan XML {{{');
+  let code = 0;
+  let stderr = '';
+  try {
+    execFileSync('node', ['skills/nano/scripts/render-bpmn.mjs', '--files', bad, '--out', dir], { stdio: 'pipe' });
+  } catch (e) {
+    code = e.status;
+    stderr = e.stderr.toString();
+  }
+  assert.equal(code, 1, 'exit 1');
+  assert.ok(stderr.includes('RENDER ERROR') || stderr.includes('RENDER GAGAL'), `pesan terbaca: ${stderr}`);
+  assert.ok(!stderr.includes('Timeout'), 'bukan timeout 30 dtk');
 });

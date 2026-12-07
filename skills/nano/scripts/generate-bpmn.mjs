@@ -19,7 +19,15 @@ const NODE_TAG = {
   sendtask: 'sendTask', receivetask: 'receiveTask', callactivity: 'callActivity',
 };
 
+// Prefiks id yang dipakai generator — step outline dgn id ini akan bentrok (XML id duplikat).
+const RESERVED_ID = /^(Lane_|Flow_|Participant_|Process_|Collaboration_|LaneSet_|Definitions_|BPMN)/;
+
 function generateXml(parsed) {
+  for (const s of parsed.steps) {
+    if (RESERVED_ID.test(s.id)) {
+      throw new OutlineError(`ID '${s.id}' memakai prefiks internal generator — ganti id langkah ini di outline`);
+    }
+  }
   const L = buildLayout(parsed);
   const slug = (parsed.title || 'Proses').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'Proses';
   const defsId = `Definitions_${slug}`;
@@ -75,6 +83,17 @@ function generateXml(parsed) {
   out.push('');
   out.push(`  <bpmndi:BPMNDiagram id="BPMNDiagram_${slug}">`);
   out.push(`    <bpmndi:BPMNPlane id="BPMNPlane_${slug}" bpmnElement="${collabId}">`);
+
+  // DI: pool (participant) mencakup semua lane — penting saat diagram lanjut diedit di Camunda
+  {
+    const px = Math.min(...L.lanes.map((l) => l.x));
+    const py = Math.min(...L.lanes.map((l) => l.y));
+    const pw = Math.max(...L.lanes.map((l) => l.x + l.w)) - px;
+    const ph = Math.max(...L.lanes.map((l) => l.y + l.h)) - py;
+    out.push(`      <bpmndi:BPMNShape id="Participant_${slug}_di" bpmnElement="Participant_${slug}">`);
+    out.push(`        <dc:Bounds x="${px}" y="${py}" width="${pw}" height="${ph}" />`);
+    out.push('      </bpmndi:BPMNShape>');
+  }
 
   // DI: lane shapes + node shapes
   for (const lane of L.lanes) {
@@ -142,7 +161,17 @@ function main(argv) {
     return 2;
   }
 
-  writeFileSync(output, generateXml(parsed) + '\n', 'utf8');
+  let xml;
+  try {
+    xml = generateXml(parsed);
+  } catch (e) {
+    if (e instanceof OutlineError) {
+      console.error(`Gagal generate: ${e.message}`);     // satu baris — tanpa stack trace
+      return 1;
+    }
+    throw e;
+  }
+  writeFileSync(output, xml + '\n', 'utf8');
   console.log(`OK → ${output}`);
   return 0;
 }

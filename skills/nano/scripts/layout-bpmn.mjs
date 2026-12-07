@@ -29,7 +29,7 @@ export function autoSizeTask(name, type) {
     if (lines <= MAX_LABEL_LINES) break;
   }
   const h = Math.max(P.TASK_MIN_H, lines * P.LINE_H + 2 * P.PAD_Y);
-  return { w, h };
+  return { w: Math.min(w, P.TASK_MAX_W), h };
 }
 
 function nodeSize(step) {

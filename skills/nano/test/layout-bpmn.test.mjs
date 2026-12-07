@@ -35,6 +35,12 @@ test('autoSizeTask stays min for short userTask', () => {
   assert.equal(s.h, 80);                       // TASK_MIN_H
 });
 
+test('autoSizeTask capped di TASK_MAX_W utk nama sangat panjang', () => {
+  const s = autoSizeTask('x'.repeat(120), 'userTask');
+  assert.equal(s.w, 240, `w=${s.w} harus tepat TASK_MAX_W (tidak 250)`);
+  assert.ok(s.h >= 80, 'tinggi tetap valid');
+});
+
 test('buildLayout: semua edge orthogonal', () => {
   noDiagonal(buildLayout(branchParsed()));
 });

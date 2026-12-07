@@ -41,24 +41,16 @@ def check_structure(outline, bpmn):
         out_by.setdefault(f['source'], []).append(f)
         in_by.setdefault(f['target'], []).append(f)
     gateways = [i for i, n in bpmn['flow_nodes'].items() if n['type'] == 'gateway']
-    step_by_id = {s['id']: s for s in outline['steps']}
     problems = []
     for g in gateways:
         outs = out_by.get(g, [])
         ins = in_by.get(g, [])
-        if len(outs) >= 2:                       # split
+        if len(outs) >= 2:                       # split — cek BPMN & outline sekaligus
             unlabeled = [f['id'] for f in outs if not _norm(f['name'])]
             o_unlabeled = [f2['to'] for f2 in outline['flows'] if f2['from'] == g and not _norm(f2['label'])]
             if unlabeled or o_unlabeled:
                 problems.append('%s (split) cabang tanpa label: bpmn=%s outline→%s' %
                                 (g, unlabeled or '-', o_unlabeled or '-'))
-    o_gateways = [s['id'] for s in outline['steps'] if s['type'] == 'gateway']
-    for g in o_gateways:                          # outline-side: split tanpa label juga ditolak
-        outs = [f2 for f2 in outline['flows'] if f2['from'] == g]
-        if len(outs) >= 2:
-            o_unlabeled = [f2['to'] for f2 in outs if not _norm(f2['label'])]
-            if o_unlabeled and g not in step_by_id:
-                problems.append('%s (split, hanya di outline) cabang tanpa label: %s' % (g, o_unlabeled))
     if problems:
         checks.append({'rule': 2, 'ok': False, 'msg': 'gateway split wajib berlabel — ' + '; '.join(problems)})
     else:
@@ -121,6 +113,18 @@ def check_structure(outline, bpmn):
             o_name = lane_name_by_id.get(s['lane'])
             if b_name != o_name:
                 problems.append('%s: lane outline "%s" ≠ bpmn "%s"' % (s['id'], o_name, b_name))
+            bn = bpmn['flow_nodes'].get(s['id'])
+            if bn is not None:
+                if (bn.get('name') or '') != (s.get('name') or ''):
+                    problems.append('%s: nama outline %r ≠ bpmn %r' % (s['id'], s.get('name'), bn.get('name')))
+                if (bn.get('type') or '').lower() != (s.get('type') or '').lower():
+                    problems.append('%s: tipe outline %r ≠ bpmn %r' % (s['id'], s.get('type'), bn.get('type')))
+    # dua sequenceFlow source→target sama = duplikat (set tidak boleh melipatnya)
+    pairs = [(f['source'], f['target']) for f in bpmn['flows']]
+    if len(set(pairs)) != len(pairs):
+        dup = sorted({p for p in pairs if pairs.count(p) > 1})
+        problems.append('flow duplikat (source→target sama): %s' %
+                        ['%s→%s' % p for p in dup])
     o_flows = {(f['from'], f['to'], _norm(f['label'])) for f in outline['flows']}
     b_flow_list = [(f['id'], (f['source'], f['target'], _norm(f['name']))) for f in bpmn['flows']]
     b_tuples = {t for _, t in b_flow_list}
@@ -176,8 +180,10 @@ def check_geometry(outline, bpmn):
     eps = 1e-6
     shapes = bpmn['shape_of']
     node_ids = set(bpmn['flow_nodes'])
+    participant_ids = bpmn.get('participant_ids', set())
     node_shapes = {i: shapes[i] for i in node_ids if i in shapes}
-    lane_shapes = {i: shapes[i] for i in shapes if i not in node_ids}  # lane/pool/pool lain DI
+    # lane shapes (DI non-node, bukan participant — pool memang MEMUAT lane, bukan "overlap")
+    lane_shapes = {i: shapes[i] for i in shapes if i not in node_ids and i not in participant_ids}
     flow_src_tgt = {f['id']: (f['source'], f['target']) for f in bpmn['flows']}
 
     # 6 — tidak ada dua shape node beririsan; sesama lane juga tidak boleh.

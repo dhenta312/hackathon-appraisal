@@ -164,6 +164,48 @@ class TestValidateStructure(unittest.TestCase):
         r = ok_by_rule(self.o, b, 5)
         self.assertFalse(r['ok'])
 
+    def test_node_renamed_only_in_bpmn_fails_rule5(self):
+        # review minor: rename task hanya di BPMN tidak boleh lolos
+        b = self.b.replace('name="Buka halaman hasil (admin: pilih pegawai; pegawai: diri sendiri)"',
+                           'name="Halaman hasil"')
+        r = ok_by_rule(self.o, b, 5)
+        self.assertFalse(r['ok'])
+        self.assertIn('nama', r['msg'])
+
+    def test_node_typed_only_in_bpmn_fails_rule5(self):
+        # ubah tipe userTask→serviceTask hanya di BPMN → rule 5 FAIL (open+close tag)
+        b = self.b.replace('<bpmn:userTask id="T_BukaHasil"', '<bpmn:serviceTask id="T_BukaHasil"')
+        b = b.replace('</bpmn:userTask>', '</bpmn:serviceTask>', 1)
+        r = ok_by_rule(self.o, b, 5)
+        self.assertFalse(r['ok'])
+        self.assertIn('tipe', r['msg'])
+
+    def test_duplicate_flow_pair_fails_rule5(self):
+        # dua sequenceFlow source-target sama → rule 5 FAIL (set tidak boleh melipat)
+        b = self.b.replace(
+            '<bpmn:sequenceFlow id="Flow_10" sourceRef="S_SimpanBanding" targetRef="End_Banding" />',
+            '<bpmn:sequenceFlow id="Flow_10" sourceRef="S_SimpanBanding" targetRef="End_Banding" />\n'
+            '    <bpmn:sequenceFlow id="Flow_11dup" sourceRef="S_SimpanBanding" targetRef="End_Banding" />')
+        r = ok_by_rule(self.o, b, 5)
+        self.assertFalse(r['ok'])
+        self.assertIn('duplikat', r['msg'])
+
+    def test_node_without_outgoing_fails_rule4(self):
+        # review minor: rule 4 butuh test negatif khusus — putus outgoing T_BukaHasil
+        b = self.b.replace('<bpmn:sequenceFlow id="Flow_2" sourceRef="T_BukaHasil" targetRef="S_AmbilHasil" />', '')
+        r = ok_by_rule(self.o, b, 4)
+        self.assertFalse(r['ok'])
+        self.assertIn('T_BukaHasil', r['msg'])
+
+    def test_outline_split_without_label_fails_rule2(self):
+        # outline-side: split tanpa label harus tertangkap rule 2 (bukan cuma rule 5)
+        o = self.o.replace('| G_Otorisasi | End_Ditolak | Tidak |', '| G_Otorisasi | End_Ditolak | |')
+        b = self.b.replace('<bpmn:sequenceFlow id="Flow_4" name="Tidak" sourceRef="G_Otorisasi" targetRef="End_Ditolak" />',
+                           '<bpmn:sequenceFlow id="Flow_4" sourceRef="G_Otorisasi" targetRef="End_Ditolak" />')
+        r = ok_by_rule(o, b, 2)
+        self.assertFalse(r['ok'])
+        self.assertIn('outline', r['msg'])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -120,6 +120,9 @@
 
   <bpmndi:BPMNDiagram id="BPMNDiagram_BPMN-Outline-Platform-Penilaian-Kinerja-">
     <bpmndi:BPMNPlane id="BPMNPlane_BPMN-Outline-Platform-Penilaian-Kinerja-" bpmnElement="Collaboration_BPMN-Outline-Platform-Penilaian-Kinerja-">
+      <bpmndi:BPMNShape id="Participant_BPMN-Outline-Platform-Penilaian-Kinerja-_di" bpmnElement="Participant_BPMN-Outline-Platform-Penilaian-Kinerja-">
+        <dc:Bounds x="40" y="40" width="2162" height="460" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_L1_di" bpmnElement="Lane_L1">
         <dc:Bounds x="40" y="40" width="2162" height="160" />
       </bpmndi:BPMNShape>

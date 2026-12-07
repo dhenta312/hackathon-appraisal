@@ -7,8 +7,9 @@ import { basename, dirname, join } from 'node:path';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
-const VIEWER_DIR = join(dirname(new URL(import.meta.url).pathname), 'bpmn-viewer');
+const VIEWER_DIR = join(dirname(fileURLToPath(import.meta.url)), 'bpmn-viewer');
 
 function parseArgs(argv) {
   const args = argv.slice(2);
@@ -77,10 +78,17 @@ page.on('pageerror', (e) => console.error('[pageerror]', e.message));
 // membaca window.BPMN_FILES (race saat addScriptTag setelah 'load').
 await page.addInitScript({ path: inputPath });
 await page.goto(`file://${VIEWER_DIR}/viewer.html`, { waitUntil: 'load' });
-await page.waitForFunction(() => typeof window.__READY !== 'undefined', { timeout: 60000 });
+try {
+  await page.waitForFunction(() => typeof window.__READY !== 'undefined', { timeout: 60000 });
+} catch {
+  console.error('RENDER GAGAL — viewer tidak pernah siap (dist lokal & CDN gagal?)');
+  await browser.close();
+  process.exit(1);
+}
 const ready = await page.evaluate(() => window.__READY);
 if (ready < 0) {
-  console.error('render gagal — lihat #err di viewer (dist lokal & CDN gagal?)');
+  const err = await page.evaluate(() => (document.getElementById('err') || {}).textContent || '');
+  console.error(err || 'RENDER GAGAL — lihat #err di viewer');
   await browser.close();
   process.exit(1);
 }
