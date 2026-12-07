@@ -3,6 +3,16 @@
 # Format outline: skills/nano/references/bpmn-outline-format.md (saat dibuat).
 
 import re
+import xml.etree.ElementTree as ET
+
+# Tipe elemen flow-node di BPMN semantic (local tag).
+FLOW_NODE_TAGS = {
+    'startEvent': 'start', 'endEvent': 'end',
+    'task': 'task', 'userTask': 'userTask', 'serviceTask': 'serviceTask',
+    'manualTask': 'manualTask', 'businessRuleTask': 'businessRuleTask',
+    'sendTask': 'sendTask', 'receiveTask': 'receiveTask',
+    'callActivity': 'callActivity', 'exclusiveGateway': 'gateway',
+}
 
 
 class OutlineError(Exception):
@@ -101,3 +111,54 @@ def parse_outline(text):
                 raise OutlineError(f"baris (Flows #{i}): node '{f[side]}' tidak ada di tabel Steps")
 
     return {'title': title, 'lanes': lanes, 'steps': steps, 'flows': flows}
+
+
+def _local(tag):
+    """'{ns}startEvent' → 'startEvent'."""
+    return tag.rsplit('}', 1)[-1]
+
+
+def parse_bpmn(xml_text):
+    """Parse XML BPMN → dict semantic + DI (lihat brief Task 2 utk bentuknya).
+
+    Node tanpa DI tetap terdaftar di flow_nodes; shape/edges kosong bila DI absen.
+    """
+    root = ET.fromstring(xml_text)
+
+    process_id = ''
+    flow_nodes = {}
+    flows = []
+    lane_of = {}
+    lanes = {}
+    shape_of = {}
+    edges = []
+
+    for elem in root.iter():
+        tag = _local(elem.tag)
+        if tag == 'process':
+            process_id = elem.get('id', '')
+        elif tag in FLOW_NODE_TAGS:
+            flow_nodes[elem.get('id')] = {'type': FLOW_NODE_TAGS[tag], 'name': elem.get('name', '')}
+        elif tag == 'sequenceFlow':
+            flows.append({'id': elem.get('id'), 'source': elem.get('sourceRef'),
+                          'target': elem.get('targetRef'), 'name': elem.get('name')})
+        elif tag == 'lane':
+            lanes[elem.get('id')] = {'name': elem.get('name', '')}
+            for ref in elem:
+                if _local(ref.tag) == 'flowNodeRef' and (ref.text or '').strip():
+                    lane_of[ref.text.strip()] = elem.get('id')
+        elif tag == 'BPMNShape':
+            be = elem.get('bpmnElement')
+            b = next((c for c in elem if _local(c.tag) == 'Bounds'), None)
+            if be and b is not None:
+                shape_of[be] = {'x': float(b.get('x')), 'y': float(b.get('y')),
+                                'w': float(b.get('width')), 'h': float(b.get('height'))}
+        elif tag == 'BPMNEdge':
+            be = elem.get('bpmnElement')
+            wps = [(float(w.get('x')), float(w.get('y')))
+                   for w in elem if _local(w.tag) == 'waypoint']
+            if be:
+                edges.append({'flow': be, 'waypoints': wps})
+
+    return {'process_id': process_id, 'flow_nodes': flow_nodes, 'lane_of': lane_of,
+            'lanes': lanes, 'flows': flows, 'shape_of': shape_of, 'edges': edges}
