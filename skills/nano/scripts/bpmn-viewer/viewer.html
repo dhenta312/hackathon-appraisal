@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<!-- viewer.html — render BPMN lokal utk screenshot (nano render-bpmn.mjs).
+     Di-vendor (offline); fallback CDN bila dist lokal gagal dimuat. -->
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>nano BPMN viewer</title>
+  <link rel="stylesheet" href="assets/bpmn-font/css/bpmn.css" />
+  <style>
+    html, body { margin: 0; padding: 0; background: #ffffff; }
+    #page { background: #ffffff; padding: 16px; }
+    .canvas-host { width: 1560px; height: 1100px; background: #ffffff; margin: 0 0 24px 0; }
+    .canvas-host .djs-container { background: #ffffff; }
+    .hint { display: none; }
+    #err { color: #b00020; font-family: monospace; padding: 12px; }
+  </style>
+</head>
+<body>
+  <div id="page"></div>
+  <pre id="err"></pre>
+  <script src="bpmn-viewer.production.min.js"
+          onerror="var s=document.createElement('script');s.src='https://unpkg.com/bpmn-js@latest/dist/bpmn-viewer.production.min.js';document.head.appendChild(s);"></script>
+  <script src="viewer-input.js"></script>
+  <script>
+    (async () => {
+      const page = document.getElementById('page');
+      const err = document.getElementById('err');
+      try {
+        // tunggu BpmnJS tersedia (dist lokal atau fallback CDN)
+        for (let t = 0; !window.BpmnJS && t < 100; t++) {
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        if (!window.BpmnJS) throw new Error('bpmn-js tidak tersedia (lokal & CDN gagal)');
+        const files = window.BPMN_FILES || [];
+        for (const f of files) {
+          const host = document.createElement('div');
+          host.className = 'canvas-host';
+          host.dataset.name = f.name;
+          page.appendChild(host);
+          const viewer = new BpmnJS({ container: host });
+          await viewer.importXML(f.content);
+          viewer.get('canvas').zoom('fit-viewport');
+        }
+        window.__READY = files.length;
+      } catch (e) {
+        err.textContent = 'RENDER ERROR: ' + (e && e.message ? e.message : String(e));
+        window.__READY = -1;
+      }
+    })();
+  </script>
+</body>
+</html>

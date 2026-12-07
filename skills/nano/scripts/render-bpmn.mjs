@@ -1,0 +1,86 @@
+#!/usr/bin/env node
+// render-bpmn.mjs — render file .bpmn → PNG via bpmn-js viewer (di-vendor, offline)
+// + Playwright. PNG untuk konfirmasi visual user & asset publish Confluence.
+// Pemakaian: node render-bpmn.mjs --files <a.bpmn> [<b.bpmn>...] --out <dir>
+import { createRequire } from 'node:module';
+import { basename, dirname, join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { homedir } from 'node:os';
+
+const VIEWER_DIR = join(dirname(new URL(import.meta.url).pathname), 'bpmn-viewer');
+
+function parseArgs(argv) {
+  const args = argv.slice(2);
+  const iF = args.indexOf('--files');
+  const iO = args.indexOf('--out');
+  if (iF === -1 || iO === -1) {
+    console.error('Pemakaian: render-bpmn.mjs --files <a.bpmn> [<b.bpmn>...] --out <dir>');
+    process.exit(1);
+  }
+  const iOEnd = iO === -1 ? args.length : iO;
+  const files = args.slice(iF + 1, iO).filter((a) => !a.startsWith('--'));
+  const out = args[iO + 1];
+  if (!files.length || !out) {
+    console.error('Pemakaian: render-bpmn.mjs --files <a.bpmn> [<b.bpmn>...] --out <dir>');
+    process.exit(1);
+  }
+  return { files, out };
+}
+
+// Deteksi lokasi playwright (C3 — parametrik, tanpa path tunggal hardcoded wajib).
+function requirePlaywright() {
+  const candidates = [
+    () => 'playwright',                                                        // cwd / global
+    () => join(homedir(), 'Documents/Belajar_VS_Code/App_Purnatugas/frontend/node_modules/playwright'),
+    ...(process.env.PLAYWRIGHT ? [() => process.env.PLAYWRIGHT] : []),
+  ];
+  for (const c of candidates) {
+    try {
+      return createRequire(import.meta.url)(c());
+    } catch { /* lokasi berikutnya */ }
+  }
+  console.error('playwright tidak ditemukan. Pasang salah satu:\n' +
+    '  - npm i playwright (di repo target) + npx playwright install chromium\n' +
+    '  - atau set env PLAYWRIGHT=<path-modul-playwright>');
+  process.exit(1);
+}
+
+const { files, out } = parseArgs(process.argv);
+for (const f of files) {
+  if (!existsSync(f)) {
+    console.error(`berkas tidak ada: ${f}`);
+    process.exit(1);
+  }
+}
+mkdirSync(out, { recursive: true });
+
+// viewer-input.js — konten inline (menghindari fetch file:// yang diblokir Chrome).
+const entries = files.map((f) => ({
+  name: basename(f).replace(/\.bpmn$/i, ''),
+  content: readFileSync(f, 'utf8'),
+}));
+const inputPath = join(VIEWER_DIR, 'viewer-input.js');
+writeFileSync(inputPath, `window.BPMN_FILES = ${JSON.stringify(entries)};\n`, 'utf8');
+
+const { chromium } = requirePlaywright();
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1600, height: 1200 }, deviceScaleFactor: 2 });
+page.on('pageerror', (e) => console.error('[pageerror]', e.message));
+
+await page.goto(`file://${VIEWER_DIR}/viewer.html`, { waitUntil: 'load' });
+await page.waitForFunction(() => typeof window.__READY !== 'undefined', { timeout: 60000 });
+const ready = await page.evaluate(() => window.__READY);
+if (ready < 0) {
+  console.error('render gagal — lihat #err di viewer (dist lokal & CDN gagal?)');
+  await browser.close();
+  process.exit(1);
+}
+
+for (const entry of entries) {
+  const host = page.locator(`.canvas-host[data-name="${entry.name}"]`);
+  const png = join(out, `${entry.name}.png`);
+  await host.screenshot({ path: png });
+  console.log(`rendered: ${png}`);
+}
+await browser.close();
