@@ -111,8 +111,42 @@ apakah ada link dokumentasi (mis. notulensi di Confluence) — bila ada, baca is
 - **PRD** — dokumen kebutuhan terstruktur (latar, tujuan, ukuran, ruang lingkup, fungsional,
   alur, risiko) + daftar pertanyaan terbuka.
 - **FSD / SPEC** — spesifikasi teknis (arsitektur, stack, kontrak API, struktur, pengujian).
-- **BPMN** — diagram proses bisnis (swimlane, `.bpmn` XML + visual).
-- **Hasil:** `docs/PRD.md` · `docs/SPEC.md` · `docs/bpmn/*.bpmn` (+ `.png`).
+- **BPMN** — diagram proses bisnis (swimlane, `.bpmn` XML + visual). **Alur wajib dua
+  tahap** — lihat sub-bagian "BPMN — alur dua tahap" di bawah.
+- **Hasil:** `docs/PRD.md` · `docs/SPEC.md` · `docs/bpmn/*.outline.md` · `docs/bpmn/*.bpmn` (+ `.png`).
+
+#### BPMN — alur dua tahap (outline → generate → validasi → render)
+
+Feedback reviewer: diagram BPMN lama tidak rapi & alurnya sering meleset (aktor salah
+lane, percabangan salah). Akar masalahnya: koordinat ditulis manual oleh model dan tidak
+ada tahap konfirmasi alur. Karena itu BPMN nano **wajib** mengikuti:
+
+1. **Tahap 1 — outline:** susun `<nama>.outline.md` (tabel `Lanes`/`Steps`/`Flows` —
+   format & contoh: `references/bpmn-outline-format.md`) dari bahan mentah → **tampilkan
+   ke user & minta konfirmasi** (tegas: mapping lane aktor & semua cabang gateway).
+   **Jangan generate sebelum outline disetujui.** Ini penangkal utama "aktor salah lane
+   & percabangan meleset".
+2. **Deteksi scope:** `parallelGateway`/`inclusiveGateway`/`callActivity`/`subprocess`/
+   siklus kompleks = di luar auto-layout. `generate-bpmn.mjs` akan **exit 2 tanpa file** —
+   serahkan outline yang disetujui + catatan "perlu edit manual di Camunda". Loop
+   spin-back sederhana masuk scope.
+3. **Tahap 2 — pipeline** (semua koordinat dihitung layout engine — model tidak pernah
+   menulis angka koordinat lagi):
+   ```bash
+   node ~/.claude/skills/nano/scripts/generate-bpmn.mjs <outline.md> -o <nama>.bpmn
+   python3 ~/.claude/skills/nano/scripts/validate-bpmn.py <outline.md> <nama>.bpmn  # WAJIB semua PASS, exit 0
+   node ~/.claude/skills/nano/scripts/render-bpmn.mjs --files <nama>.bpmn --out docs/bpmn/
+   ```
+   Validator (10 aturan): DI lengkap · gateway split berlabel (converging bebas) ·
+   reachable · tanpa node menggantung · **setia pada outline** (node/lane/flow) · tanpa
+   overlap · ortogonal · edge tak menembus shape · node dalam lane · label muat
+   (auto-size kotak). Gagal = perbaiki outline/generator, ulangi — jangan serahkan.
+4. **Serahkan PNG ke user untuk cek visual akhir** — nano berjalan di gateway text-only
+   dan **tidak bisa melihat PNG**; kerapian dijamin oleh layout deterministik + validator,
+   tetapi mata akhirnya milik user. Kotak otomatis menyesuaikan nama yang panjang
+   (auto-size, keputusan user) — nama tak perlu dipendekkan.
+5. **Versi berpasangan:** outline + bpmn + png berbagi nama dasar; revisi = versi baru
+   (`-v2`, …); artefak lama tidak pernah ditimpa.
 - **Ekspor opsional:** tawarkan ekspor PRD/FSD ke **Word (.docx)** / **PDF** untuk dikirim
   ke stakeholder (pakai `docx`/`pdf`).
 - **Publish ke Confluence (opsional):** tawarkan publish dokumen (PRD/FSD/BPMN) ke Confluence Cloud — bila kredensial + space/parent tersedia. Lihat skill `generating-confluence-docs`.
@@ -282,7 +316,7 @@ alur/scenario, screenshot tertanam di tiap baris**:
 
 | Pekerjaan | Skill |
 |---|---|
-| Diskusi & Analisis | superpowers:brainstorming · superpowers:writing-plans · ai-native-development-workflow |
+| Diskusi & Analisis | superpowers:brainstorming · superpowers:writing-plans · ai-native-development-workflow · **BPMN → `generate-bpmn.mjs` + `validate-bpmn.py` + `render-bpmn.mjs` (skill nano) + `references/bpmn-outline-format.md`** |
 | Pengembangan Sistem | dev-workflow (Full: Angular+Laravel) · figma:figma-use · figma:figma-generate-design · figma:figma-design-to-code · figma:figma-generate-library · screenshotting-web-app (capture acuan) |
 | Dokumentasi | generating-test-reports · screenshotting-web-app · editing-powerpoint-with-python · **docx · xlsx · pptx · pdf** (Anthropic document-skills) · **user manual → template `templates/user-manual-template.docx` + `references/user-manual-guidance.md`** |
 
@@ -306,6 +340,13 @@ sub-bagian "Render PDF" di fase Dokumentasi).
 nano membawa knowledge desain & konvensi pengembangan **terbundel** di repo ini,
 bukan bergantung pada skill/memory mesin tertentu:
 
+- **`references/bpmn-outline-format.md`** — format outline BPMN (source of truth
+  generator), tabel parameter layout (sinkron `LAYOUT`/`TEXT_PARAMS`), batas scope
+  auto-layout, dan pipeline wajib. **Wajib** dibaca sebelum membuat BPMN.
+- **`scripts/bpmn-lib.mjs` · `layout-bpmn.mjs` · `generate-bpmn.mjs` ·
+  `validate-bpmn.py` · `render-bpmn.mjs` (+ `scripts/bpmn-viewer/` di-vendor)** —
+  toolchain BPMN nano: parser & konstanta layout, layout engine deterministik,
+  generator XML, validator 10 aturan, render PNG offline.
 - **`references/pilar-design-tokens.md`** — nilai token PILAR Design System UII
   (palet teks, tipografi, fokus) + daftar yang masih hilang. Baca ini sebelum menyusun
   desain/koding UI dengan PILAR.
