@@ -6,10 +6,11 @@
 ## Status saat ini
 
 - **Fase:** fitur baru skill nano — **pengujian berbasis skenario (pre-release)** —
-  **selesai di branch `feat/nano-scenario-test`** (worktree, belum di-merge saat
-  doc ini ditulis). Toolchain (parser/driver/generator) + 68 test Python & 27 Node
-  hijau + pilot end-to-end app penilaian (vonis **NO-GO**: 2 temuan app nyata).
-  Menunggu: merge ke main setelah final review fixes (sudah diperbaiki) & persetujuan user.
+  **selesai & sudah ter-merge ke `main` + ter-push ke origin** (merge commit `75aac7c`,
+  2026-12-15; branch `feat/nano-scenario-test` & worktree sudah dihapus). Toolchain
+  (parser/driver/generator) + 68 test Python & 27 Node hijau + pilot end-to-end app
+  penilaian (vonis **NO-GO**: 2 temuan app nyata — lihat arsip 2026-12-15).
+  Tidak ada pekerjaan menggantung.
 - **Terakhir diperbarui:** 2026-12-15
 
 ## Yang sudah selesai
