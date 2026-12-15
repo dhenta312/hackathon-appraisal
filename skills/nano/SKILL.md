@@ -197,7 +197,10 @@ Bila tujuannya "generate desain Figma dari app/prototype yang sudah berjalan", i
   - **Full (Angular + Laravel):** tunnel 2 port (frontend `4200` + backend `8000`); bila tidak bisa, cukup frontend saja.
 
 ### 3. Dokumentasi
-- **Automated test + report** — Playwright E2E + laporan HTML + PDF (screenshot + penjelasan).
+- **Automated test + report** — **pengujian berbasis skenario (jalur default)**: AI menyusun
+  skenario → user konfirmasi → AI eksekusi → report QA TEST + vonis. Lihat sub-bagian
+  **"Pengujian berbasis skenario (pre-release)"** di bawah. Jalur lama (AI menulis spec
+  Playwright + `generating-test-reports`) tetap tersedia untuk **regresi berulang**.
 - **User manual** — panduan pengguna bergambar (alur langkah + screenshot), **WAJIB pakai
   template `.docx` resmi BSI UII** (lihat sub-bagian di bawah — jangan buat dari nol).
 - **Hasil:** test report · user manual (PDF + markdown).
@@ -220,6 +223,95 @@ Bila tujuannya "generate desain Figma dari app/prototype yang sudah berjalan", i
   Cloud. Lihat skill `generating-confluence-docs`. Pilihan format (Word/Excel/PPT/PDF) dan
   publish Confluence adalah **dua tawaran terpisah** — keduanya harus ditawarkan; user boleh
   memilih salah satu, keduanya, atau tidak sama sekali.
+
+#### Pengujian berbasis skenario (pre-release) — jalur default
+
+Untuk aplikasi yang hendak rilis (*release gate*). AI **menyusun skenario** (dokumen
+PRD/FSD/BPMN = sumber utama + eksplorasi app untuk validasi), user **menyetujui outline**,
+lalu AI **mengeksekusi agentic** (browser + API + verifikasi data) dan merakit **satu
+report QA TEST** dengan vonis rilis. Kendala text-only: nano **tidak bisa melihat
+screenshot** — penilaian eksekusi dari aria-snapshot/DOM + output API/DB; screenshot
+adalah **bukti untuk pembaca manusia**, dan cek visual akhir milik user (pola PNG BPMN).
+
+**Alur end-to-end (dua tahap, pola BPMN):**
+
+```
+pilih profil env → cek app hidup (konfirmasi user; start bila lokal)
+→ [khusus local, dengan konfirmasi] reset seed: php artisan migrate:fresh --seed
+→ baca docs + eksplorasi app → susun outline (termasuk DocGaps)
+→ KONFIRMASI USER (outline)
+→ eksekusi per skenario (browser/API/data + screenshot; results inkremental)
+→ generator report (docx+pdf, vonis GO/NO-GO)
+→ REVIEW USER (report + cek visual screenshot)
+→ opsional: format lain / publish Confluence (tawaran tetap dua, terpisah)
+```
+
+**Perintah eksak:**
+
+```bash
+# 0. Chrome persisten (sekali per sesi — state login antar perintah tetap hidup)
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
+  --remote-debugging-port=9222 --user-data-dir=/tmp/nano-test-chrome about:blank &
+# 1. Validasi outline sebelum eksekusi
+python3 ~/.claude/skills/nano/scripts/test_lib.py <outline.md>          # 'OK: N skenario' / error exit 1
+# 2. Eksekusi (dari frontend/ aplikasi target — resolve playwright-core dari cwd)
+cd frontend && node ~/.claude/skills/nano/scripts/test-driver.mjs goto http://localhost:4300/login
+node ~/.claude/skills/nano/scripts/test-driver.mjs snapshot                 # aria-snapshot YAML (teks)
+node ~/.claude/skills/nano/scripts/test-driver.mjs fill '#email' 'aku@contoh.id'
+node ~/.claude/skills/nano/scripts/test-driver.mjs shot ../docs/testing/<sistem>/v1/screenshots/s01-01.png
+#    perintah lain: select <sel> <label> · dump <sel> (HTML teks) · probe <sel> (diagnosa klik) · click · press · wait · storage <key> <val> · url · console · close
+# 3. Cek API (curl) & data lokal (sqlite3/MCP database-query) sesuai DataChecks
+# 4. Report
+python3 ~/.claude/skills/nano/scripts/generate_test_report.py --outline <f> --results <f> \
+  --tester "<nama>" --date YYYY-MM-DD --env-label "local (frontend :4300, api :8002)" \
+  --out docs/testing/<sistem>/v1/QA-Test-Report --pdf
+```
+
+**Format outline** — `references/test-scenario-outline-format.md` (source of truth):
+tabel `Skenario` (ID · Nama · Tipe UI/API/DATA · Prioritas · Sumber) · `Langkah — <ID>`
+(No · Langkah · **Expected wajib**) · `DataChecks — <ID>` (Via `api:`/`db:`) · `DocGaps`
+(fitur di dokumen yang tak ditemukan di app = temuan awal). Validasi dengan
+`test_lib.py` sebelum minta persetujuan user.
+
+**Skema results.json** — ditulis AI **inkremental** (tulis ulang file setelah tiap
+skenario selesai; run mati di tengah tetap meninggalkan jejak). Path screenshot relatif
+terhadap file results:
+
+```json
+{"sistem": "...", "versi": "v1.0", "scenarios": [{
+  "id": "S01", "nama": "...", "tipe": "UI",
+  "status": "PASS|FAIL|BLOCKED|SKIPPED",
+  "severity": "blocker|critical|major|minor",
+  "langkah_dijalankan": ["..."], "hasil_aktual": "...",
+  "langkah_reproduksi": ["..."], "screenshots": ["shots/s01-01.png"],
+  "bukti_api": "", "bukti_data": "", "catatan": ""}]}
+```
+
+- Kewajiban bukti: **PASS/FAIL ≥ 1 screenshot**; **FAIL** juga `severity` +
+  `langkah_reproduksi`; **BLOCKED/SKIPPED** wajib `catatan` (alasan — tidak dibungkam).
+- Generator **menolak** results tak lengkap/id yang hilang — jangan "dipoloskan";
+  lengkapi datanya lalu jalankan ulang.
+
+**Vonis (deterministik oleh generator, bukan opini AI):** ada FAIL `blocker`/`critical`
+atau skenario `BLOCKED` → **NO-GO**; hanya FAIL `major`/`minor` → **GO dengan catatan**;
+selainnya → **GO**. Format report mengikuti template **QA TEST**
+(`generating-test-reports`): metadata table + Success/Error Scenario (satu baris per
+skenario, 1 screenshot representatif tertanam — kondisi akhir utk PASS, momen gagal utk
+FAIL) + Tidak Diuji (SKIPPED).
+
+**Profil environment** — file **gitignored** dengan pola `env.<profil>.md` (mis.
+`env.local.md`, `env.staging.md` — sudah ter-cover `.gitignore`; kredensial tidak
+pernah masuk git): `frontend_base` · `api_base` (**wajib cocok**
+`frontend/src/app/api-url.ts` — URL API ter-compile ke build; profil tidak bisa
+me-redirect app) · `db` · `login` (form/token) · kredensial. Nilai lokal kanonik
+repo ini: frontend `:4300`, API `:8002` (port 4200 milik proyek lain — jangan disentuh).
+
+**Non-lokal (dev/staging):** verifikasi data via **API baca-saja** — tidak pernah
+menulis data di lingkungan bersama tanpa konfirmasi; reset seed **hanya** untuk local
+dan selalu dengan konfirmasi user.
+
+**Versi berpasangan:** outline + results + screenshots + report berbagi nama dasar;
+revisi = `-v2` dst; artefak lama tidak pernah ditimpa.
 
 #### User manual — WAJIB pakai template BSI UII (jangan buat dari nol)
 
@@ -318,7 +410,7 @@ alur/scenario, screenshot tertanam di tiap baris**:
 |---|---|
 | Diskusi & Analisis | superpowers:brainstorming · superpowers:writing-plans · ai-native-development-workflow · **BPMN → `generate-bpmn.mjs` + `validate-bpmn.py` + `render-bpmn.mjs` (skill nano) + `references/bpmn-outline-format.md`** |
 | Pengembangan Sistem | dev-workflow (Full: Angular+Laravel) · figma:figma-use · figma:figma-generate-design · figma:figma-design-to-code · figma:figma-generate-library · screenshotting-web-app (capture acuan) |
-| Dokumentasi | generating-test-reports · screenshotting-web-app · editing-powerpoint-with-python · **docx · xlsx · pptx · pdf** (Anthropic document-skills) · **user manual → template `templates/user-manual-template.docx` + `references/user-manual-guidance.md`** |
+| Dokumentasi | generating-test-reports · screenshotting-web-app · editing-powerpoint-with-python · **docx · xlsx · pptx · pdf** (Anthropic document-skills) · **user manual → template `templates/user-manual-template.docx` + `references/user-manual-guidance.md`** · **pengujian skenario → `test_lib.py` + `test-driver.mjs` + `generate_test_report.py` (skill nano) + `references/test-scenario-outline-format.md`** |
 
 **Document Skills** (Anthropic, plugin `document-skills@anthropic-agent-skills`): buat
 dokumen Word/Excel/PowerPoint/PDF sungguhan. Pasang bila belum ada:
@@ -343,6 +435,14 @@ bukan bergantung pada skill/memory mesin tertentu:
 - **`references/bpmn-outline-format.md`** — format outline BPMN (source of truth
   generator), tabel parameter layout (sinkron `LAYOUT`/`TEXT_PARAMS`), batas scope
   auto-layout, dan pipeline wajib. **Wajib** dibaca sebelum membuat BPMN.
+- **`references/test-scenario-outline-format.md`** — format outline skenario uji
+  (source of truth parser `test_lib.py`): tabel Skenario/Langkah/DataChecks/DocGaps,
+  aturan expected wajib, pasangan artefak versi. **Wajib** dibaca sebelum menyusun
+  pengujian berbasis skenario.
+- **`scripts/test_lib.py` · `test-driver.mjs` · `generate_test_report.py`** —
+  toolchain pengujian berbasis skenario nano: parser & validator outline (+ mode CLI),
+  driver browser teks-only via Chrome CDP persisten (Playwright), generator report
+  QA TEST docx/html/pdf dengan vonis GO/NO-GO deterministik.
 - **`scripts/bpmn-lib.mjs` · `layout-bpmn.mjs` · `generate-bpmn.mjs` ·
   `validate-bpmn.py` · `render-bpmn.mjs` (+ `scripts/bpmn-viewer/` di-vendor)** —
   toolchain BPMN nano: parser & konstanta layout, layout engine deterministik,
