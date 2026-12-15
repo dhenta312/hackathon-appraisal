@@ -333,8 +333,9 @@ img {{ display: block }}
 </body></html>"""
 
 
-def render_pdf(html_path, pdf_path, chrome=CHROME):
+def render_pdf(html_path, pdf_path, chrome=None):
     """Render HTML → PDF via Chrome headless. (ok, pesan) — pesan satu baris bila gagal."""
+    chrome = chrome or CHROME                             # baca attr modul saat panggil (dapat di-patch)
     if not os.path.exists(chrome):
         return False, f"Chrome tidak ditemukan di {chrome} — pasang Chrome atau pakai .docx/.html"
     try:
@@ -401,7 +402,8 @@ def main():
         if ok:
             extras += f" + {args.out}.pdf"
         else:
-            print(f"catatan: {msg}", file=sys.stderr)
+            print(f"render PDF gagal: {msg} (docx & html tetap tertulis)", file=sys.stderr)
+            return 1
     print(f"OK {out}{extras} — vonis: {vonis} ({alasan})")
     return 0
 

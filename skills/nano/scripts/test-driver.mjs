@@ -4,7 +4,7 @@
 // login antar perintah tetap di browser; keluaran SELALU teks (PNG ke file, bukan
 // stdout — gateway text-only menolak byte gambar di konteks model).
 // Pemakaian (dari frontend/ aplikasi target):
-//   node test-driver.mjs goto|click|fill|press|snapshot|shot|storage|wait|url|console|close ...
+//   node test-driver.mjs goto|click|fill|select|dump|probe|press|snapshot|shot|storage|wait|url|console|close ...
 // exit 0 sukses · 1 gagal (pesan satu baris, bahasa Indonesia).
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';

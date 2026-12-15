@@ -145,6 +145,9 @@ def parse_outline(path):
 def validate_outline(parsed):
     """Validasi aturan format (dokumen format §1) → daftar pesan; kosong = valid."""
     msgs = []
+    if not (parsed.get('approved') or '').strip():
+        msgs.append("outline belum disetujui user — isi baris '> Disetujui user: TANGGAL, oleh: NAMA' "
+                    "sebelum eksekusi")
     for sc in parsed['scenarios']:
         sid = sc['id']
         if sc['tipe'] not in TIPE:

@@ -188,6 +188,35 @@ class TestCliDocx(EnvBase):
         self.assertIn('S03', r.stdout + r.stderr)
 
 
+class TestCliExitCodes(unittest.TestCase):
+    """Kontrak exit code CLI (review #2/#3): PDF gagal → exit 1 (docx+html tetap ada)."""
+
+    def test_pdf_gagal_chrome_absen_exit_1(self):
+        import generate_test_report as gen
+        d = tempfile.mkdtemp(prefix='nano-exit-')
+        outline_path = os.path.join(d, 'u.outline.md')
+        with open(outline_path, 'w') as f:
+            f.write(OUTLINE)
+        os.mkdir(os.path.join(d, 'shots'))
+        for name, (w, h) in {'s01-first.png': (1, 1), 's01-final.png': (1, 1),
+                             's02-gagal.png': (1, 1), 's02-after.png': (1, 1),
+                             's03-daftar.png': (1, 1)}.items():
+            with open(os.path.join(d, 'shots', name), 'wb') as f:
+                f.write(make_png(w, h))
+        results_path = os.path.join(d, 'u.results.json')
+        with open(results_path, 'w') as f:
+            json.dump(results_ok(), f)
+        gen.CHROME = '/tidak/ada/chrome'                      # paksa jalur Chrome absen
+        sys.argv = ['gen', '--outline', outline_path, '--results', results_path,
+                    '--tester', 't', '--date', '2026-12-15', '--env-label', 'e',
+                    '--out', os.path.join(d, 'R'), '--pdf']
+        code = gen.main()
+        self.assertEqual(code, 1, 'PDF gagal harus exit 1')
+        self.assertTrue(os.path.exists(os.path.join(d, 'R.docx')), 'docx tetap tertulis')
+        self.assertTrue(os.path.exists(os.path.join(d, 'R.html')), 'html tetap tertulis')
+        self.assertFalse(os.path.exists(os.path.join(d, 'R.pdf')))
+
+
 class TestHtmlPdf(EnvBase):
     def _gen_pdf(self, results=None):
         out = os.path.join(self.dir, 'QA-Test-Report')

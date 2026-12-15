@@ -139,6 +139,12 @@ class TestValidateOutline(OutlineTestBase):
         p = parse_outline(self._write(SRC))
         self.assertEqual(validate_outline(p), [])
 
+    def test_tanpa_persetujuan_user_ditolak(self):
+        src = SRC.replace('> Disetujui user: 2026-12-15, oleh: Nuki\n', '')
+        p = parse_outline(self._write(src))
+        msgs = validate_outline(p)
+        self.assertTrue(any('Disetujui' in m or 'persetujuan' in m for m in msgs), msgs)
+
 
 class TestCliMode(unittest.TestCase):
     """Mode CLI: python3 test_lib.py <outline.md> → 'OK: N skenario, M docgap' / exit 1."""

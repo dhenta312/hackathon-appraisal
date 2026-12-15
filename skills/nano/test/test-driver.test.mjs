@@ -94,6 +94,12 @@ test('alur penuh di Chrome headless: goto→fill→click→snapshot→shot, elem
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /q-card/, 'dump harus mencetak HTML asli elemen');
 
+    r = await run(['probe', '#login'], cdp);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /rect=/, 'probe harus cetak rect');
+    assert.match(r.stdout, /hit=/, 'probe harus cetak elementFromPoint');
+    assert.match(r.stdout, /pointer-events: auto/, 'probe harus cetak pointer-events');
+
     r = await run(['click', '#tidak-ada'], cdp);
     assert.equal(r.status, 1, 'klik elemen hantu harus exit 1');
     const out = `${r.stdout}\n${r.stderr}`;

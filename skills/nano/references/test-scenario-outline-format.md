@@ -2,7 +2,7 @@
 
 > Outline Markdown ini adalah **input resmi toolchain pengujian**: disusun AI (bahan:
 > dokumen PRD/FSD/BPMN + eksplorasi app), **ditampilkan ke user untuk persetujuan**,
-> lalu dieksekusi. Parser: `scripts/test-lib.py` (`parse_outline`, `validate_outline`).
+> lalu dieksekusi. Parser: `scripts/test_lib.py` (`parse_outline`, `validate_outline`).
 > Pengganti "outline BPMN" untuk konteks pengujian — pola yang sama: konfirmasi dulu,
 > baru kerja.
 
@@ -68,5 +68,5 @@ Aturan:
 <QA-Test-Report>.docx|.pdf ← dirakit generator dari outline + results
 ```
 
-Pipeline: outline disusun → `python3 scripts/test-lib.py <outline.md>` (OK) →
-**persetujuan user** → eksekusi → generator `scripts/generate-test-report.py`.
+Pipeline: outline disusun → `python3 scripts/test_lib.py <outline.md>` (OK) →
+**persetujuan user** → eksekusi → generator `scripts/generate_test_report.py`.

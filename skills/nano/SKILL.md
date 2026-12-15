@@ -253,13 +253,13 @@ pilih profil env → cek app hidup (konfirmasi user; start bila lokal)
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
   --remote-debugging-port=9222 --user-data-dir=/tmp/nano-test-chrome about:blank &
 # 1. Validasi outline sebelum eksekusi
-python3 ~/.claude/skills/nano/scripts/test-lib.py <outline.md>          # 'OK: N skenario' / error exit 1
+python3 ~/.claude/skills/nano/scripts/test_lib.py <outline.md>          # 'OK: N skenario' / error exit 1
 # 2. Eksekusi (dari frontend/ aplikasi target — resolve playwright-core dari cwd)
 cd frontend && node ~/.claude/skills/nano/scripts/test-driver.mjs goto http://localhost:4300/login
 node ~/.claude/skills/nano/scripts/test-driver.mjs snapshot                 # aria-snapshot YAML (teks)
 node ~/.claude/skills/nano/scripts/test-driver.mjs fill '#email' 'aku@contoh.id'
 node ~/.claude/skills/nano/scripts/test-driver.mjs shot ../docs/testing/<sistem>/v1/screenshots/s01-01.png
-#    perintah lain: click · press · wait · storage <key> <val> · url · console · close
+#    perintah lain: select <sel> <label> · dump <sel> (HTML teks) · probe <sel> (diagnosa klik) · click · press · wait · storage <key> <val> · url · console · close
 # 3. Cek API (curl) & data lokal (sqlite3/MCP database-query) sesuai DataChecks
 # 4. Report
 python3 ~/.claude/skills/nano/scripts/generate_test_report.py --outline <f> --results <f> \
@@ -271,7 +271,7 @@ python3 ~/.claude/skills/nano/scripts/generate_test_report.py --outline <f> --re
 tabel `Skenario` (ID · Nama · Tipe UI/API/DATA · Prioritas · Sumber) · `Langkah — <ID>`
 (No · Langkah · **Expected wajib**) · `DataChecks — <ID>` (Via `api:`/`db:`) · `DocGaps`
 (fitur di dokumen yang tak ditemukan di app = temuan awal). Validasi dengan
-`test-lib.py` sebelum minta persetujuan user.
+`test_lib.py` sebelum minta persetujuan user.
 
 **Skema results.json** — ditulis AI **inkremental** (tulis ulang file setelah tiap
 skenario selesai; run mati di tengah tetap meninggalkan jejak). Path screenshot relatif
@@ -299,11 +299,12 @@ selainnya → **GO**. Format report mengikuti template **QA TEST**
 skenario, 1 screenshot representatif tertanam — kondisi akhir utk PASS, momen gagal utk
 FAIL) + Tidak Diuji (SKIPPED).
 
-**Profil environment** — file **gitignored** (kredensial tidak pernah masuk git; format
-md bebas): `frontend_base` · `api_base` (**wajib cocok** `frontend/src/app/api-url.ts` —
-URL API ter-compile ke build; profil tidak bisa me-redirect app) · `db` · `login`
-(form/token) · kredensial. Nilai lokal kanonik repo ini: frontend `:4300`, API `:8002`
-(port 4200 milik proyek lain — jangan disentuh).
+**Profil environment** — file **gitignored** dengan pola `env.<profil>.md` (mis.
+`env.local.md`, `env.staging.md` — sudah ter-cover `.gitignore`; kredensial tidak
+pernah masuk git): `frontend_base` · `api_base` (**wajib cocok**
+`frontend/src/app/api-url.ts` — URL API ter-compile ke build; profil tidak bisa
+me-redirect app) · `db` · `login` (form/token) · kredensial. Nilai lokal kanonik
+repo ini: frontend `:4300`, API `:8002` (port 4200 milik proyek lain — jangan disentuh).
 
 **Non-lokal (dev/staging):** verifikasi data via **API baca-saja** — tidak pernah
 menulis data di lingkungan bersama tanpa konfirmasi; reset seed **hanya** untuk local

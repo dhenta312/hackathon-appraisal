@@ -5,13 +5,41 @@
 
 ## Status saat ini
 
-- **Fase:** perbaikan skill nano (BPMN) — **selesai & sudah ter-merge ke `main`**
-  (terverifikasi 2026-12-12: commit `2cd9c1c` fix deferred minors ada di `main` &
-  `origin/main`; branch `feat/nano-bpmn-quality` & `fix/nano-bpmn-minors` sudah
-  dihapus). Tidak ada pekerjaan menggantung.
-- **Terakhir diperbarui:** 2026-12-12
+- **Fase:** fitur baru skill nano — **pengujian berbasis skenario (pre-release)** —
+  **selesai di branch `feat/nano-scenario-test`** (worktree, belum di-merge saat
+  doc ini ditulis). Toolchain (parser/driver/generator) + 68 test Python & 27 Node
+  hijau + pilot end-to-end app penilaian (vonis **NO-GO**: 2 temuan app nyata).
+  Menunggu: merge ke main setelah final review fixes (sudah diperbaiki) & persetujuan user.
+- **Terakhir diperbarui:** 2026-12-15
 
 ## Yang sudah selesai
+
+- **2026-12-15** — **Pengujian berbasis skenario (release gate) di skill nano** —
+  brainstorming → desain (`docs/superpowers/specs/2026-12-15-nano-scenario-test-design.md`)
+  → plan (`docs/superpowers/plans/2026-12-15-nano-scenario-test.md`) → eksekusi native
+  6 task di worktree `feat/nano-scenario-test`:
+  - **Toolchain** (`skills/nano/`): `references/test-scenario-outline-format.md` +
+    `scripts/test_lib.py` (parser/validator outline + CLI) + `scripts/test-driver.mjs`
+    (browser driver teks-only via Chrome CDP persisten; goto/click/fill/select/dump/
+    probe/press/snapshot/shot/storage/wait/url/console/close) + `scripts/generate_test_report.py`
+    (QA TEST docx+html+pdf, vonis GO/NO-GO deterministik). Semua tersinkron `~/.claude`
+    via `./setup.sh`.
+  - **Pilot app penilaian** (`docs/testing/penilaian/v1/`): 8 skenario disetujui user →
+    eksekusi → **5 PASS, S07 FAIL major (API 500 alih-alih 401 + bocor stack trace saat
+    APP_DEBUG=true), S08 FAIL critical (seluruh klik di /settings mati — terverifikasi
+    2 browser)** → report QA TEST vonis **NO-GO** (docx/html/pdf + 19 screenshot).
+    Temuan untuk developer app: (a) middleware Authenticate memanggil route('login') yang
+    tidak ada; (b) /settings tidak responsif klik (dugaan binding/elemen penutup event).
+  - **Pelajaran toolchain:** Chrome yang diluncurkan shell dengan jendela tak fokus →
+    tab oklusi membuang input CDP diam-diam (false positive "tombol mati") — driver kini
+    `bringToFront()` saat koneksi; `has-text` gagal pada teks gabungan tanpa spasi
+    ("2Soft Skill") — pakai fragmen unik + `>> nth=`; `has-text("Simpan")` juga cocok
+    "Simpan draf" — cakupkan selector ke `app-stepper-button-set`.
+
+## Yang sudah selesai (arsip)
+
+- **2026-12-12** — **Perbaikan skill nano (BPMN) selesai & ter-merge ke `main`**
+  (commit `2cd9c1c`; branch `feat/nano-bpmn-quality` & `fix/nano-bpmn-minors` dihapus).
 
 - **2026-12-12** — **Eksplorasi Camunda (informasional — tanpa deliverable)**: user
   paham-kenal Camunda; eksplisit bilang "cuma mau cari tahu dulu". Fakta yang
