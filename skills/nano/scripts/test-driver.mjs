@@ -39,6 +39,7 @@ try {
 
 const ctx = browser.contexts()[0] ?? await browser.newContext();
 const page = ctx.pages()[0] ?? await ctx.newPage();
+await page.bringToFront();   // wajib: tab ter-oklusi (jendela tak fokus) membuang input CDP diam-diam
 
 // Kumpulkan error JS halaman lintas perintah (disimpan di window, dibaca via `console`).
 await page.addInitScript(() => {
@@ -85,6 +86,20 @@ try {
       const el = await locate(rest[0]);
       const html = await el.evaluate((node) => node.outerHTML);
       ok(html.length > 2000 ? html.slice(0, 2000) + '\n…(dipotong)' : html);
+    }
+    case 'probe': {
+      if (!rest[0]) fail('Pemakaian: probe <selector>  (diagnosa klik: rect, elementFromPoint, pointer-events)');
+      const info = await (await locate(rest[0])).evaluate((node) => {
+        const r = node.getBoundingClientRect();
+        const cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+        const at = document.elementFromPoint(cx, cy);
+        const pe = getComputedStyle(node).pointerEvents;
+        return `rect=(${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}) `
+             + `center=(${Math.round(cx)},${Math.round(cy)}) `
+             + `hit=${at === node ? 'TARGET' : at ? at.tagName + '.' + (at.className || '').toString().slice(0, 40) : 'null'} `
+             + `pointer-events: ${pe} href=${node.href ?? '-'}`;
+      });
+      ok(info);
     }
     case 'press': {
       if (!rest[0]) fail('Pemakaian: press <key>  (mis. Enter, Tab)');
