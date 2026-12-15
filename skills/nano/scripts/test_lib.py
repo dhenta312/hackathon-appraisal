@@ -163,3 +163,28 @@ def validate_outline(parsed):
             if dc['expected'] is None:
                 msgs.append(f"{sid}: kolom Expected DataChecks kosong ('{dc['verifikasi']}')")
     return msgs
+
+
+if __name__ == '__main__':
+    # Mode CLI: python3 test_lib.py <outline.md> → 'OK: N skenario, M docgap' / error exit 1
+    import sys
+
+    if len(sys.argv) != 2:
+        print('Pemakaian: python3 test_lib.py <outline.md>', file=sys.stderr)
+        sys.exit(1)
+    try:
+        parsed = parse_outline(sys.argv[1])
+    except OutlineError as e:
+        print(f"outline tidak valid: {e}", file=sys.stderr)
+        sys.exit(1)
+    except OSError as e:
+        print(f"outline tidak bisa dibaca: {e.strerror or e}", file=sys.stderr)
+        sys.exit(1)
+    msgs = validate_outline(parsed)
+    if msgs:
+        print('outline ditolak:')
+        for m in msgs:
+            print(f'- {m}')
+        sys.exit(1)
+    print(f"OK: {len(parsed['scenarios'])} skenario, {len(parsed['docgaps'])} docgap — siap dieksekusi "
+          f"(setelah persetujuan user)")

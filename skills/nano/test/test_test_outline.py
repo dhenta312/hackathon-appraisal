@@ -140,5 +140,29 @@ class TestValidateOutline(OutlineTestBase):
         self.assertEqual(validate_outline(p), [])
 
 
+class TestCliMode(unittest.TestCase):
+    """Mode CLI: python3 test_lib.py <outline.md> → 'OK: N skenario, M docgap' / exit 1."""
+
+    def test_cli_ok_dan_gagal(self):
+        import subprocess, sys
+        lib = os.path.join(os.path.dirname(__file__), '..', 'scripts', 'test_lib.py')
+        path = tempfile.NamedTemporaryFile('w', suffix='.md', delete=False)
+        path.write(SRC)
+        path.close()
+        r = subprocess.run([sys.executable, lib, path.name], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('OK: 2 skenario', r.stdout)
+        self.assertIn('1 docgap', r.stdout)
+        bad = tempfile.NamedTemporaryFile('w', suffix='.md', delete=False)
+        bad.write(SRC.replace('| 1 | Buka halaman /login | Form login tampil |',
+                              '| 1 | Buka halaman /login | |'))
+        bad.close()
+        r2 = subprocess.run([sys.executable, lib, bad.name], capture_output=True, text=True)
+        self.assertEqual(r2.returncode, 1)
+        self.assertIn('S01', r2.stdout + r2.stderr)
+        for f in (path.name, bad.name):
+            os.unlink(f)
+
+
 if __name__ == '__main__':
     unittest.main()
