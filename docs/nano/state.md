@@ -5,13 +5,30 @@
 
 ## Status saat ini
 
-- **Fase:** perbaikan skill nano (BPMN) — toolchain baru selesai dibangun & diuji di
-  branch `feat/nano-bpmn-quality` (10/10 task plan selesai; UAT user OK); menunggu
-  final review reviewer + merge ke `main`
-- **Terakhir diperbarui:** 2026-12-07
+- **Fase:** perbaikan skill nano (BPMN) — **selesai & sudah ter-merge ke `main`**
+  (terverifikasi 2026-12-12: commit `2cd9c1c` fix deferred minors ada di `main` &
+  `origin/main`; branch `feat/nano-bpmn-quality` & `fix/nano-bpmn-minors` sudah
+  dihapus). Tidak ada pekerjaan menggantung.
+- **Terakhir diperbarui:** 2026-12-12
 
 ## Yang sudah selesai
 
+- **2026-12-12** — **Eksplorasi Camunda (informasional — tanpa deliverable)**: user
+  paham-kenal Camunda; eksplisit bilang "cuma mau cari tahu dulu". Fakta yang
+  terverifikasi (WebFetch docs resmi + GitHub):
+  - Camunda = platform **eksekusi** proses BPMN (bukan AI, bukan alat membuat BPMN).
+    Camunda 7 nearing EOL; Camunda 8 = Zeebe + Operate/Tasklist/Modeler +
+    agentic orchestration (Camunda mengorkestrasi AI agent DI DALAM proses — arah
+    kebalikan dari "AI membuat BPMN").
+  - MCP: **resmi hanya Docs MCP server** (`https://camunda-docs.mcp.kapa.ai`, tool
+    `search_camunda_knowledge_sources`, add: `claude mcp add --transport http camunda-docs https://camunda-docs.mcp.kapa.ai`).
+    **Tidak ada MCP resmi untuk operasi platform** (deploy/query) — yang ada komunitas
+    (mis. `lepoco/mcp-camunda` ⭐16, untuk Camunda 7 CE). Tandai "tidak ada MCP resmi
+    platform" sebagai *perlu konfirmasi ulang* (ekosistem bergerak cepat).
+  - Konsep kolaborasi nano+Camunda (belum dibangun): nano desain/generate/validasi
+    BPMN → deploy via REST/Zeebe API → Camunda validasi eksekusi + jalankan →
+    iterasi baca model+data dari Camunda. Gap: pola out-of-scope nano tetap edit
+    manual di Modeler; validasi nano (struktur) ≠ validasi Camunda (executability).
 - **2026-12-07** — **Perbaikan menyeluruh kualitas BPMN nano** (sasaran: skill itu
   sendiri, feedback reviewer "tidak rapi & tidak akurat"):
   - **Akar masalah diverifikasi:** koordinat DI ditulis manual oleh model (diagonal,
