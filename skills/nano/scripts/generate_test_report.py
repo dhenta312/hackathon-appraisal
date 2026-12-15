@@ -9,8 +9,11 @@
 # exit 0 sukses · 1 error input (pesan satu baris, bahasa Indonesia).
 # Path screenshot di results relatif terhadap direktori file results.
 import argparse
+import base64
+import html as html_mod
 import json
 import os
+import subprocess
 import sys
 
 from docx import Document
@@ -21,6 +24,8 @@ from docx.shared import Inches, Pt, RGBColor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_lib import parse_outline, OutlineError   # noqa: E402
+
+CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
 STATUS = ('PASS', 'FAIL', 'BLOCKED', 'SKIPPED')
 SEVERITY = ('blocker', 'critical', 'major', 'minor')
@@ -232,6 +237,120 @@ def build_docx(outline, results, tester, date, env_label, results_dir, out_base)
     return out, vonis, alasan
 
 
+def _img_b64(path):
+    with open(path, 'rb') as f:
+        return 'data:image/png;base64,' + base64.b64encode(f.read()).decode()
+
+
+def build_html(outline, results, tester, date, env_label, results_dir):
+    """HTML self-contained (CSS print + gambar base64) — sumber PDF via Chrome headless."""
+    esc = lambda s: html_mod.escape(str(s))
+    scenarios = results.get('scenarios', [])
+    vonis, alasan = compute_verdict(results)
+    n = lambda st: sum(1 for s in scenarios if s.get('status') == st)
+    expected_of = {sc['id']: ' | '.join(st['expected'] for st in sc['langkah'] if st['expected'])
+                   for sc in outline['scenarios']}
+
+    def pill(label):
+        fill, color = PILL[label]
+        return (f'<span class="pill" style="background:#{fill};color:#{color}">{esc(label)}</span>')
+
+    def img(path):
+        if not path:
+            return '—'
+        return f'<img src="{_img_b64(os.path.join(results_dir, path))}" width="220">'
+
+    def rows(items):
+        out = []
+        for i, s in enumerate(items, 1):
+            rep = representative_shot(s) if s.get('screenshots') else None
+            out.append(
+                f'<tr><td>{i}</td><td>{esc(f"{s["id"]} — {s.get("nama", "")}")}</td>'
+                f'<td>{esc(" → ".join(s.get("langkah_dijalankan", [])))}</td>'
+                f'<td>{esc(expected_of.get(s["id"], ""))}</td>'
+                f'<td>{esc(s.get("hasil_aktual", ""))}</td>'
+                f'<td>{pill(s["status"])}</td><td>{img(rep)}</td></tr>')
+        return ''.join(out)
+
+    err_rows = []
+    no = 0
+    for s in scenarios:
+        if s.get('status') not in ('FAIL', 'BLOCKED'):
+            continue
+        no += 1
+        sev = f" [{s.get('severity')}]" if s.get('severity') else ''
+        rep = representative_shot(s) if s.get('screenshots') else None
+        err_rows.append(
+            f'<tr><td>{no}</td><td>{esc(f"{s["id"]}{sev} — {s.get("nama", "")}")}</td>'
+            f'<td>{esc(" → ".join(s.get("langkah_reproduksi", [])) or s.get("catatan") or "")}</td>'
+            f'<td>{esc(expected_of.get(s["id"], ""))}</td>'
+            f'<td>{esc(s.get("hasil_aktual", ""))}</td>'
+            f'<td>{pill(s["status"])}</td><td>{img(rep)}</td></tr>')
+    for gap in outline.get('docgaps', []):
+        no += 1
+        err_rows.append(
+            f'<tr><td>{no}</td><td>{esc(f"DocGap — {gap.get("dampak", "")}")}</td><td>—</td>'
+            f'<td>{esc(gap.get("dokumen", ""))}</td><td>{esc(gap.get("kenyataan", ""))}</td>'
+            f'<td>{pill("TEMUAN")}</td><td>—</td></tr>')
+
+    skipped = [s for s in scenarios if s.get('status') == 'SKIPPED']
+    sk_html = ''
+    if skipped:
+        rows_sk = ''.join(
+            f'<tr><td>{i}</td><td>{esc(f"{s["id"]} — {s.get("nama", "")}")}</td>'
+            f'<td>{esc(s.get("catatan", ""))}</td></tr>'
+            for i, s in enumerate(skipped, 1))
+        sk_html = (f'<h2>Tidak Diuji (SKIPPED)</h2><table><tr><th>No</th><th>Test Case</th>'
+                   f'<th>Alasan</th></tr>{rows_sk}</table>')
+
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>
+@page {{ size: A4; margin: 12mm }}
+body {{ font-family: -apple-system, 'Segoe UI', sans-serif; font-size: 11px; color: #202124 }}
+h1 {{ font-size: 18px; margin: 0 0 4px }} h2 {{ font-size: 13px; margin: 14px 0 4px }}
+.verdict {{ font-size: 13px; font-weight: 700; color: #{VONIS_COLOR[vonis]} }}
+table {{ border-collapse: collapse; width: 100%; margin: 4px 0 }}
+th, td {{ border: 1px solid #dadce0; padding: 4px 6px; text-align: left; vertical-align: top }}
+th {{ background: #e8f0fe }}
+.pill {{ padding: 1px 8px; border-radius: 8px; font-weight: 700; white-space: nowrap }}
+img {{ display: block }}
+</style></head><body>
+<h1>QA TEST — {esc(results.get('sistem', ''))} {esc(results.get('versi', ''))}</h1>
+<p class="verdict">VONIS: {esc(vonis)} — {esc(alasan)}</p>
+<table>
+<tr><th>Tester</th><td>{esc(tester)}</td></tr>
+<tr><th>Testing Date</th><td>{esc(date)}</td></tr>
+<tr><th>Environment</th><td>{esc(env_label)}</td></tr>
+<tr><th>Scenario</th><td>{esc(f"{results.get('sistem', '')} {results.get('versi', '')}".strip())}</td></tr>
+<tr><th>Description</th><td>{esc(f"{len(scenarios)} skenario: {n('PASS')} PASS, {n('FAIL')} FAIL, {n('BLOCKED')} BLOCKED, {n('SKIPPED')} SKIPPED")}</td></tr>
+</table>
+<h2>Success Scenario</h2>
+<table><tr><th>No</th><th>Test Case</th><th>Steps</th><th>Expected Result</th><th>Actual Result</th><th>Status</th><th>Screenshot</th></tr>
+{rows([s for s in scenarios if s.get('status') == 'PASS'])}</table>
+<h2>Error Scenario</h2>
+<table><tr><th>No</th><th>Test Case</th><th>Steps</th><th>Expected Result</th><th>Actual Result</th><th>Status</th><th>Screenshot</th></tr>
+{''.join(err_rows)}</table>
+{sk_html}
+</body></html>"""
+
+
+def render_pdf(html_path, pdf_path, chrome=CHROME):
+    """Render HTML → PDF via Chrome headless. (ok, pesan) — pesan satu baris bila gagal."""
+    if not os.path.exists(chrome):
+        return False, f"Chrome tidak ditemukan di {chrome} — pasang Chrome atau pakai .docx/.html"
+    try:
+        r = subprocess.run(
+            [chrome, '--headless=new', '--disable-gpu', '--no-pdf-header-footer',
+             '--virtual-time-budget=5000', f'--print-to-pdf={pdf_path}',
+             'file://' + os.path.abspath(html_path)],
+            capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        return False, 'render PDF timeout (Chrome tidak merespons 120s)'
+    if not os.path.exists(pdf_path):
+        line = (r.stderr or r.stdout or 'tanpa keluaran').strip().splitlines()
+        return False, f"render PDF gagal: {line[-1] if line else 'tanpa pesan Chrome'}"
+    return True, ''
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--outline', required=True)
@@ -240,6 +359,7 @@ def main():
     ap.add_argument('--date', required=True)
     ap.add_argument('--env-label', required=True)
     ap.add_argument('--out', required=True, help='nama dasar output (tanpa ekstensi)')
+    ap.add_argument('--pdf', action='store_true', help='juga tulis .html + render .pdf via Chrome headless')
     args = ap.parse_args()
 
     try:
@@ -270,7 +390,19 @@ def main():
 
     out, vonis, alasan = build_docx(outline, results, args.tester, args.date, args.env_label,
                                     os.path.dirname(os.path.abspath(args.results)), args.out)
-    print(f"OK {out} — vonis: {vonis} ({alasan})")
+    extras = ''
+    if args.pdf:
+        results_dir = os.path.dirname(os.path.abspath(args.results))
+        html_path = f"{args.out}.html"
+        with open(html_path, 'w', encoding='utf-8') as f:
+            f.write(build_html(outline, results, args.tester, args.date, args.env_label, results_dir))
+        extras += f" + {html_path}"
+        ok, msg = render_pdf(html_path, f"{args.out}.pdf")
+        if ok:
+            extras += f" + {args.out}.pdf"
+        else:
+            print(f"catatan: {msg}", file=sys.stderr)
+    print(f"OK {out}{extras} — vonis: {vonis} ({alasan})")
     return 0
 
 

@@ -188,6 +188,42 @@ class TestCliDocx(EnvBase):
         self.assertIn('S03', r.stdout + r.stderr)
 
 
+class TestHtmlPdf(EnvBase):
+    def _gen_pdf(self, results=None):
+        out = os.path.join(self.dir, 'QA-Test-Report')
+        r = subprocess.run([sys.executable, GEN, '--outline', self.outline_path,
+                            '--results', self.write_results(results),
+                            '--tester', 'nano (Claude Code)', '--date', '2026-12-15',
+                            '--env-label', 'local (frontend :4300)', '--out', out, '--pdf'],
+                           capture_output=True, text=True)
+        return out, r
+
+    def test_html_dan_pdf(self):
+        out, r = self._gen_pdf()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        html = out + '.html'
+        self.assertTrue(os.path.exists(html), 'HTML self-contained harus ditulis')
+        h = open(html, encoding='utf-8').read()
+        self.assertIn('NO-GO', h)
+        self.assertIn('data:image/png;base64,', h)        # gambar inline, bukan path relatif
+        pdf = out + '.pdf'
+        self.assertTrue(os.path.exists(pdf), r.stdout)
+        from pypdf import PdfReader
+        reader = PdfReader(pdf)
+        self.assertGreaterEqual(len(reader.pages), 1)
+        self.assertIn('Sistem Uji', reader.pages[0].extract_text())
+        self.assertNotIn('**', reader.pages[0].extract_text())   # tanpa markdown literal
+
+    def test_render_pdf_tanpa_chrome_gagal_jelas(self):
+        from generate_test_report import render_pdf
+        html = os.path.join(self.dir, 'x.html')
+        open(html, 'w').write('<html><body>ok</body></html>')
+        ok, msg = render_pdf(html, os.path.join(self.dir, 'x.pdf'), chrome='/tidak/ada/chrome')
+        self.assertFalse(ok)
+        self.assertIn('Chrome', msg)
+        self.assertTrue(os.path.exists(html))             # html tetap ada
+
+
 class TestValidateResults(EnvBase):
     def test_fail_tanpa_severity(self):
         res = self.results
