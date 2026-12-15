@@ -15,8 +15,9 @@ const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
 const PAGE = `<!doctype html><html><body>
 <input id="email"><input id="pass">
+<select id="hub"><option>— pilih —</option><option>Rekan sejawat</option></select>
 <button id="login" onclick="document.getElementById('panel').style.display='block'">Masuk</button>
-<div id="panel" style="display:none">Panel utama</div>
+<div id="panel" class="q-card" style="display:none">Panel utama</div>
 </body></html>`;
 
 const server = createServer((_req, res) => { res.setHeader('Content-Type', 'text/html'); res.end(PAGE); });
@@ -83,6 +84,15 @@ test('alur penuh di Chrome headless: goto→fill→click→snapshot→shot, elem
     assert.match(r.stdout, /OK .*\d+x\d+/);
     assert.ok(existsSync(shot), 'file PNG harus ditulis');
     assert.ok(statSync(shot).size > 0, 'PNG tidak boleh kosong');
+
+    r = await run(['select', '#hub', 'Rekan sejawat'], cdp);
+    assert.equal(r.status, 0, r.stderr);
+    r = await run(['snapshot'], cdp);
+    assert.match(r.stdout, /Rekan sejawat.*selected|selected.*Rekan sejawat/s, 'opsi harus terpilih');
+
+    r = await run(['dump', '#panel'], cdp);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /q-card/, 'dump harus mencetak HTML asli elemen');
 
     r = await run(['click', '#tidak-ada'], cdp);
     assert.equal(r.status, 1, 'klik elemen hantu harus exit 1');

@@ -18,7 +18,7 @@ const ok = (msg = 'OK') => { console.log(msg); process.exit(0); };
 const firstLine = (e) => String(e?.message ?? e).split('\n')[0].trim();
 
 if (!cmd) {
-  fail('Pemakaian: node test-driver.mjs <goto|click|fill|press|snapshot|shot|storage|wait|url|console|close> <arg> ...');
+  fail('Pemakaian: node test-driver.mjs <goto|click|fill|select|dump|press|snapshot|shot|storage|wait|url|console|close> <arg> ...');
 }
 
 let chromium;
@@ -74,6 +74,17 @@ try {
       if (rest.length < 2) fail('Pemakaian: fill <selector> <teks>');
       await (await locate(rest[0])).fill(rest.slice(1).join(' '), { timeout: 10000 });
       ok();
+    }
+    case 'select': {
+      if (rest.length < 2) fail('Pemakaian: select <selector> <label-opsi>');
+      await (await locate(rest[0])).selectOption({ label: rest.slice(1).join(' ') }, { timeout: 10000 });
+      ok(`OK ${rest[0]} = ${rest.slice(1).join(' ')}`);
+    }
+    case 'dump': {
+      if (!rest[0]) fail('Pemakaian: dump <selector>  (cetak HTML asli elemen pertama, maks 2000 karakter)');
+      const el = await locate(rest[0]);
+      const html = await el.evaluate((node) => node.outerHTML);
+      ok(html.length > 2000 ? html.slice(0, 2000) + '\n…(dipotong)' : html);
     }
     case 'press': {
       if (!rest[0]) fail('Pemakaian: press <key>  (mis. Enter, Tab)');
