@@ -1,0 +1,182 @@
+{
+ "sistem": "Platform Penilaian Kinerja",
+ "versi": "v1.0 (pilot)",
+ "scenarios": [
+  {
+   "id": "S01",
+   "nama": "Login ditolak saat password salah",
+   "tipe": "UI",
+   "status": "PASS",
+   "langkah_dijalankan": [
+    "buka /login (tombol Masuk terlihat disabled)",
+    "isi andi@example.com + password salah, klik Masuk"
+   ],
+   "hasil_aktual": "Tetap di /login, muncul pesan 'Email atau password salah'; tombol Masuk disabled sebelum form terisi",
+   "langkah_reproduksi": [],
+   "screenshots": [
+    "screenshots/s01-login-gagal.png"
+   ],
+   "bukti_api": "",
+   "bukti_data": "",
+   "catatan": ""
+  },
+  {
+   "id": "S02",
+   "nama": "Login sukses sebagai pegawai",
+   "tipe": "UI",
+   "status": "PASS",
+   "langkah_dijalankan": [
+    "login andi@example.com dengan password benar"
+   ],
+   "hasil_aktual": "Diarahkan ke /welcome; header menampilkan 'A Andi' dan tombol Keluar",
+   "langkah_reproduksi": [],
+   "screenshots": [
+    "screenshots/s02-welcome.png"
+   ],
+   "bukti_api": "",
+   "bukti_data": "",
+   "catatan": ""
+  },
+  {
+   "id": "S03",
+   "nama": "Alur menilai rekan end-to-end: klik Nilai di /team sampai kirim",
+   "tipe": "UI",
+   "status": "PASS",
+   "langkah_dijalankan": [
+    "buka /team terlogin andi (0 dari 6 dinilai)",
+    "klik 'Nilai' baris Budi → /assess/2",
+    "pilih hubungan 'Rekan sejawat'",
+    "isi 14 pertanyaan di 4 step (Core 4, Soft 5, Hard 4, Growth 1) dengan skor bervariasi 1–4",
+    "klik 'Simpan' stepper di step terakhir"
+   ],
+   "hasil_aktual": "Progres 14/14; tanpa dialog deteksi-asal (skor bervariasi); diarahkan ke /team; status Budi 'Selesai', counter 'Sudah 1 dari 6 dinilai'; DB: assessments.status=submitted, submitted_at terisi, 14 baris scores",
+   "langkah_reproduksi": [
+    "login pegawai",
+    "/team → klik Nilai pada rekan",
+    "isi hubungan + seluruh pertanyaan",
+    "step terakhir → Simpan"
+   ],
+   "screenshots": [
+    "screenshots/s03-team-awal.png",
+    "screenshots/s03-14-14-benar.png",
+    "screenshots/s03-team-budi-sudah.png"
+   ],
+   "bukti_api": "POST /api/assessments/2 → 200 {status: submitted}",
+   "bukti_data": "SELECT * FROM assessments → status='submitted', submitted_at terisi; COUNT(scores)=14",
+   "catatan": "Catatan eksekusi: (1) kegagalan awal S03 adalah false positive lingkungan uji (tab Chrome oklusi — lihat catatan toolchain), bukan bug app; (2) periode seed 2026-Q4 is_open=0 & sudah lewat — pengujian memerlukan periode aktif yang dibuat admin via API; perlu keputusan UX apa yang dilihat user saat semua periode tutup/berakhir; (3) fitur deteksi pengisian asal (PRD §7.7) terbukti hidup: peringatan 'skor seragam' muncul saat skor seragam & flag skor_seragam diberikan saat submit seragam via API."
+  },
+  {
+   "id": "S04",
+   "nama": "Simpan draf, tutup, buka lagi — jawaban kembali",
+   "tipe": "UI",
+   "status": "PASS",
+   "langkah_dijalankan": [
+    "buka /assess/3 (Citra), pilih hubungan 'Rekan sejawat'",
+    "isi 2 skor pada step 1",
+    "klik 'Simpan draf'",
+    "buka ulang /assess/3"
+   ],
+   "hasil_aktual": "Draf tersimpan (status Citra 'Draf' di /team); dibuka ulang progres kembali 2 dari 14; DB: assessments.status=draft utk assessed_id=3, 2 baris scores",
+   "langkah_reproduksi": [
+    "isi sebagian form",
+    "Simpan draf",
+    "buka ulang form"
+   ],
+   "screenshots": [
+    "screenshots/s04-draf-tersimpan.png",
+    "screenshots/s04-resume-jawaban-kembali.png"
+   ],
+   "bukti_api": "",
+   "bukti_data": "assessments(assessed_id=3).status='draft'; COUNT(scores)=2",
+   "catatan": ""
+  },
+  {
+   "id": "S05",
+   "nama": "Hasil diri sendiri tampil per komponen",
+   "tipe": "UI",
+   "status": "PASS",
+   "langkah_dijalankan": [
+    "login pegawai, buka /results/1"
+   ],
+   "hasil_aktual": "5 komponen tampil: Core Value /10, Soft Skill /25, Hard Skill /30, Growth & Innovation /15, Kehadiran & Kedisiplinan 18/20",
+   "langkah_reproduksi": [],
+   "screenshots": [
+    "screenshots/s05-hasil-komponen.png"
+   ],
+   "bukti_api": "",
+   "bukti_data": "",
+   "catatan": ""
+  },
+  {
+   "id": "S06",
+   "nama": "Ajukan banding hasil",
+   "tipe": "UI",
+   "status": "PASS",
+   "langkah_dijalankan": [
+    "buka /results/1 (tombol Kirim banding disabled saat kosong)",
+    "isi alasan banding pada textarea",
+    "klik 'Kirim banding'"
+   ],
+   "hasil_aktual": "Tombol aktif setelah teks terisi; pesan 'Banding Anda telah dikirim dan akan diproses oleh Human Capital.'; DB: appeals id=1 user_id=1 status=pending",
+   "langkah_reproduksi": [],
+   "screenshots": [
+    "screenshots/s06-banding-terkirim.png"
+   ],
+   "bukti_api": "",
+   "bukti_data": "SELECT * FROM appeals → 1 baris, status='pending'",
+   "catatan": ""
+  },
+  {
+   "id": "S07",
+   "nama": "Endpoint terproteksi menolak akses tanpa token",
+   "tipe": "API",
+   "status": "FAIL",
+   "severity": "major",
+   "langkah_dijalankan": [
+    "GET /api/team tanpa Authorization",
+    "POST /api/appeals tanpa Authorization",
+    "kontrol: GET /api/team dengan token valid"
+   ],
+   "hasil_aktual": "Keduanya mengembalikan HTTP 500 (bukan 401) dengan body JSON {message: 'Route [login] not defined.', exception, file, line, trace}. Kontrol dengan token: 200 normal. Penyebab: middleware Authenticate memanggil route('login') yang tidak ada di app API-only; APP_DEBUG=true membuat detail exception (termasuk path file) bocor di respons.",
+   "langkah_reproduksi": [
+    "curl -X GET http://127.0.0.1:8002/api/team (tanpa header Authorization)",
+    "respons 500 + stack trace"
+   ],
+   "screenshots": [
+    "screenshots/s07-api-500-tanpa-token.png"
+   ],
+   "bukti_api": "GET /api/team tanpa token → 500; dengan token → 200",
+   "bukti_data": "",
+   "catatan": "Data tetap terproteksi (tidak ada akses tanpa izin), namun kontrak API rusak (klien tak bisa membedakan 'perlu login' dari 'server error') dan detail internal bocor saat APP_DEBUG=true. Saran: definisikan handler unauthenticated → 401 JSON untuk rute api/*."
+  },
+  {
+   "id": "S08",
+   "nama": "Admin membuka pengaturan periode & pertanyaan",
+   "tipe": "UI",
+   "status": "FAIL",
+   "severity": "critical",
+   "langkah_dijalankan": [
+    "login fajar@example.com (admin), buka /settings",
+    "klik tab 'Periode'",
+    "klik tab 'Pertanyaan'",
+    "klik 'Keluar'",
+    "uji pegawai (andi) membuka /settings",
+    "verifikasi silang di browser terpisah (fresh launch, bukan lingkungan uji yang sama)"
+   ],
+   "hasil_aktual": "Halaman /settings tampil (teks 'Kelola periode penilaian, pertanyaan & pilihan jawaban, serta bobot skor.'), namun SELURUH klik di halaman ini mati: tab Periode/Pertanyaan tidak berpindah, tombol Keluar tidak logout (sesi tetap hidup, terverifikasi goto /team masih masuk sebagai Fajar). Terverifikasi di 2 lingkungan browser berbeda (Chrome persisten CDP + fresh Playwright launch) → bug app, bukan lingkungan uji. Sisi positif: adminGuard bekerja — pegawai membuka /settings diarahkan ke /welcome.",
+   "langkah_reproduksi": [
+    "login admin",
+    "buka /settings",
+    "klik tab Periode atau tombol mana pun",
+    "tidak ada respons"
+   ],
+   "screenshots": [
+    "screenshots/s08-admin-settings.png",
+    "screenshots/s08-pegawai-ditolak.png"
+   ],
+   "bukti_api": "POST /api/settings/periods & /toggle via API bekerja normal (dipakai saat persiapan periode uji)",
+   "bukti_data": "",
+   "catatan": "Fitur inti admin (self-service periode/pertanyaan/bobot — tujuan eksplisit PRD §3) tidak dapat digunakan dari UI sama sekali. Perlu investigasi developer: dugaan elemen penutup event atau binding tidak terpasang khusus di halaman settings."
+  }
+ ]
+}
