@@ -15,9 +15,11 @@
 
 ## Yang sudah selesai
 
-- **2026-12-20** — 🏆 **Tim user (Avengers Team) juara 3 hackathon** — menggunakan
-  project **nano** (repo ini) selama kompetisi. Dicatat 2026-12-21; detail nama
-  hackathon & sistem yang dibangun *perlu dikonfirmasi* (belum diceritakan user).
+- **2026-12-20** — 🏆 **Tim "Avenger" juara 3 Hackathon BSI UII 2026** — project yang
+  dilombakan: **nano** (repo ini). Kronologi: pengerjaan 9–15 Nov 2026 · presentasi
+  16 Nov 2026 · pengumuman di BSI Day, 17 Des 2026. Tagline lomba: "faster, smarter,
+  safer, governed" — selaras dengan nilai nano. Website: https://bsi.uii.ac.id/hackathon26
+  · Konsep nano dipublikasikan di Confluence AT halaman `1390477313`.
 
 - **2026-12-15** — **Pengujian berbasis skenario (release gate) di skill nano** —
   brainstorming → desain (`docs/superpowers/specs/2026-12-15-nano-scenario-test-design.md`)
