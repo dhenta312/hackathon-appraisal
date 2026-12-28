@@ -2,7 +2,7 @@
 // generate-bpmn.mjs — outline Markdown → BPMN XML lengkap (semantic + BPMNDI).
 // Pemakaian: node generate-bpmn.mjs <outline.md> -o <out.bpmn>
 //   exit 0 = sukses; 1 = outline error; 2 = di luar auto-layout (berhenti di outline,
-//   keputusan user #2 — TIDAK menulis file).
+//   keputusan user #2); 3 = outline belum disetujui user (gerbang, TIDAK menulis file).
 // Semua koordinat dari layout-bpmn.mjs (deterministik) — bukan tebakan model.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseOutline, OutlineError } from './bpmn-lib.mjs';
@@ -132,6 +132,31 @@ function generateXml(parsed) {
   return out.join('\n');
 }
 
+// Gerbang persetujuan (spec anti-halu 2026-12-28 §5.2) — dijalankan PALING AWAL,
+// sebelum parse & sebelum cek out-of-scope: outline tanpa persetujuan selalu exit 3.
+// Batas jujur: gerbang memaksa KEBERADAAN baris persetujuan, bukan kejujuran isinya —
+// baris ini hanya boleh ditulis SETELAH user menjawab setuju di percakapan (SKILL.md).
+const RE_APPROVAL = /^>\s*Disetujui user:\s*(\d{4})-(\d{2})-(\d{2})\s*,\s*oleh:\s*(\S.*)$/im;
+
+function checkApproval(raw) {
+  const m = raw.match(RE_APPROVAL);
+  if (!m) {
+    return 'outline belum disetujui — tampilkan outline + ringkasan Alur ke user, minta konfirmasi, '
+      + 'baru isi baris "> Disetujui user: YYYY-MM-DD, oleh: <nama>"';
+  }
+  const yy = +m[1], mm = +m[2], dd = +m[3];
+  const dt = new Date(yy, mm - 1, dd);
+  const now = new Date();
+  const hariIni = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (dt.getFullYear() !== yy || dt.getMonth() !== mm - 1 || dt.getDate() !== dd || dt > hariIni) {
+    return 'tanggal persetujuan tidak valid atau di masa depan — isi tanggal hari ini (YYYY-MM-DD)';
+  }
+  if (/nano/i.test(m[4])) {
+    return 'persetujuan harus atas nama manusia, bukan nano — minta konfirmasi user lalu isi namanya';
+  }
+  return null;
+}
+
 function main(argv) {
   const args = argv.slice(2);
   const iO = args.indexOf('-o');
@@ -142,8 +167,20 @@ function main(argv) {
     return 1;
   }
   let parsed;
+  let raw;
   try {
-    parsed = parseOutline(readFileSync(input, 'utf8'));
+    raw = readFileSync(input, 'utf8');
+  } catch (e) {
+    console.error(`Gagal membaca berkas: ${e.message}`);
+    return 1;
+  }
+  const gateErr = checkApproval(raw);                 // gerbang PALING AWAL (exit 3)
+  if (gateErr) {
+    console.error(gateErr);
+    return 3;
+  }
+  try {
+    parsed = parseOutline(raw);
   } catch (e) {
     if (e instanceof OutlineError) {
       console.error(`Outline tidak valid: ${e.message}`);

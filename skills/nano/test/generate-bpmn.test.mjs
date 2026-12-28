@@ -8,6 +8,83 @@ import { join } from 'node:path';
 
 const GEN = ['skills/nano/scripts/generate-bpmn.mjs'];
 
+const APPROVE = '> Disetujui user: 2026-12-07, oleh: fixture uji otomatis';
+const addApproval = (md) => md.replace('\n## Lanes', `\n${APPROVE}\n## Lanes`);
+
+const BASE = `# BPMN Outline — Uji: gerbang
+## Lanes
+| Lane | Aktor |
+|------|-------|
+| L1 | Orang |
+## Steps
+| ID | Lane | Tipe | Nama |
+|----|------|------|------|
+| S | L1 | start | Mulai |
+| T | L1 | task | Proses |
+| E | L1 | end | Selesai |
+## Flows
+| Dari | Ke | Label (untuk gateway) |
+|------|----|------------------------|
+| S | T | |
+| T | E | |
+`;
+
+function runGen(outlinePath, outPath) {
+  try {
+    execFileSync('node', [...GEN, outlinePath, '-o', outPath], { stdio: 'pipe' });
+    return { code: 0, stderr: '' };
+  } catch (e) {
+    return { code: e.status, stderr: e.stderr.toString() };
+  }
+}
+
+test('outline tanpa persetujuan → exit 3, tanpa file', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bpmn-gate-'));
+  const src = join(dir, 'gate.outline.md');
+  const out = join(dir, 'x.bpmn');
+  writeFileSync(src, BASE);                       // TANPA baris persetujuan
+  const r = runGen(src, out);
+  assert.equal(r.code, 3, 'exit code harus 3 (belum disetujui)');
+  assert.ok(r.stderr.includes('Disetujui'), `pesan menyebut persetujuan: ${r.stderr}`);
+  assert.ok(!existsSync(out), 'file TIDAK boleh ditulis');
+});
+
+test('oleh: nano ditolak (self-approval)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bpmn-gate-'));
+  const src = join(dir, 'gate.outline.md');
+  writeFileSync(src, BASE.replace('\n## Lanes', '\n> Disetujui user: 2026-12-07, oleh: nano (cek sendiri)\n## Lanes'));
+  const r = runGen(src, join(dir, 'x.bpmn'));
+  assert.equal(r.code, 3);
+  assert.ok(r.stderr.includes('nama manusia'), `pesan self-approval: ${r.stderr}`);
+});
+
+test('tanggal masa depan ditolak', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bpmn-gate-'));
+  const src = join(dir, 'gate.outline.md');
+  writeFileSync(src, BASE.replace('\n## Lanes', '\n> Disetujui user: 2099-01-01, oleh: Budi\n## Lanes'));
+  const r = runGen(src, join(dir, 'x.bpmn'));
+  assert.equal(r.code, 3);
+  assert.ok(r.stderr.includes('tanggal'), `pesan tanggal: ${r.stderr}`);
+});
+
+test('tanggal rusak ditolak', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bpmn-gate-'));
+  const src = join(dir, 'gate.outline.md');
+  writeFileSync(src, BASE.replace('\n## Lanes', '\n> Disetujui user: 2026-13-99, oleh: Budi\n## Lanes'));
+  const r = runGen(src, join(dir, 'x.bpmn'));
+  assert.equal(r.code, 3);
+});
+
+test('oleh manusia dengan keterangan kurung lolos', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bpmn-gate-'));
+  const src = join(dir, 'gate.outline.md');
+  const out = join(dir, 'ok.bpmn');
+  writeFileSync(src, BASE.replace('\n## Lanes', '\n> Disetujui user: 2026-12-07, oleh: Budi (pemilik proses)\n## Lanes'));
+  const r = runGen(src, out);
+  assert.equal(r.code, 0, `harus lolos: ${r.stderr}`);
+  assert.ok(existsSync(out), 'file ditulis');
+});
+
 const OUTLINE_PARALLEL = `# BPMN Outline — Uji: parallel gateway
 ## Lanes
 | Lane | Aktor |
@@ -47,7 +124,7 @@ test('out-of-scope stops without output (exit 2)', () => {
   const dir = mkdtempSync(join(tmpdir(), 'bpmn-'));
   const out = join(dir, 'x.bpmn');
   const bad = join(dir, 'parallel-scope.outline.md');
-  writeFileSync(bad, OUTLINE_PARALLEL);
+  writeFileSync(bad, addApproval(OUTLINE_PARALLEL));
   let exitCode = 0;
   try {
     execFileSync('node', [...GEN, bad, '-o', out], { stdio: 'pipe' });
@@ -89,7 +166,7 @@ test('participant (pool) punya BPMNShape mencakup semua lane', () => {
 test('tipe tak dikenal & id prefiks internal → pesan satu baris, tanpa stack trace', () => {
   const dir = mkdtempSync(join(tmpdir(), 'bpmn-'));
   const bad = join(dir, 'bad.outline.md');
-  writeFileSync(bad, `# BPMN Outline — Uji: tipe asing
+  writeFileSync(bad, addApproval(`# BPMN Outline — Uji: tipe asing
 ## Lanes
 | Lane | Aktor |
 |------|-------|
@@ -105,7 +182,7 @@ test('tipe tak dikenal & id prefiks internal → pesan satu baris, tanpa stack t
 |------|----|------------------------|
 | S | X | |
 | X | E | |
-`);
+`));
   let stderr = '';
   try {
     execFileSync('node', [...GEN, bad, '-o', join(dir, 'x.bpmn')], { stdio: 'pipe' });
@@ -117,7 +194,7 @@ test('tipe tak dikenal & id prefiks internal → pesan satu baris, tanpa stack t
   assert.ok(stderr.includes('tipe'), `pesan menyebut tipe: ${stderr}`);
 
   const reserved = join(dir, 'reserved.outline.md');
-  writeFileSync(reserved, `# BPMN Outline — Uji: id prefiks internal
+  writeFileSync(reserved, addApproval(`# BPMN Outline — Uji: id prefiks internal
 ## Lanes
 | Lane | Aktor |
 |------|-------|
@@ -133,7 +210,7 @@ test('tipe tak dikenal & id prefiks internal → pesan satu baris, tanpa stack t
 |------|----|------------------------|
 | S | Flow_9 | |
 | Flow_9 | E | |
-`);
+`));
   try {
     execFileSync('node', [...GEN, reserved, '-o', join(dir, 'y.bpmn')], { stdio: 'pipe' });
     assert.fail('harus exit != 0');
@@ -148,7 +225,7 @@ test('escaped names survive roundtrip', () => {
   const dir = mkdtempSync(join(tmpdir(), 'bpmn-'));
   const out = join(dir, 'e.bpmn');
   const src = join(dir, 'esc.outline.md');
-  writeFileSync(src, `# BPMN Outline — Uji: escape
+  writeFileSync(src, addApproval(`# BPMN Outline — Uji: escape
 ## Lanes
 | Lane | Aktor |
 |------|-------|
@@ -164,7 +241,7 @@ test('escaped names survive roundtrip', () => {
 |------|----|------------------------|
 | S | T | |
 | T | E | |
-`);
+`));
   execFileSync('node', [...GEN, src, '-o', out]);
   const xml = readFileSync(out, 'utf8');
   assert.ok(xml.includes('QA &amp; Dev'), 'ampersand ter-escape');
@@ -177,7 +254,7 @@ test('pipe literal di sel outline (escape \\|) lolos parser & generator', () => 
   const dir = mkdtempSync(join(tmpdir(), 'bpmn-'));
   const out = join(dir, 'p.bpmn');
   const src = join(dir, 'pipe.outline.md');
-  writeFileSync(src, [
+  writeFileSync(src, addApproval([
     '# BPMN Outline — Uji: pipe escape',
     '## Lanes',
     '| Lane | Aktor |',
@@ -194,7 +271,7 @@ test('pipe literal di sel outline (escape \\|) lolos parser & generator', () => 
     '|------|----|------------------------|',
     '| S | T | |',
     '| T | E | |',
-  ].join('\n'));
+  ].join('\n')));
   execFileSync('node', [...GEN, src, '-o', out]);
   const xml = readFileSync(out, 'utf8');
   assert.ok(xml.includes('Pilih A | B'), 'pipe literal utuh di XML');
