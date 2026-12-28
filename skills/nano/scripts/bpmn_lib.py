@@ -42,11 +42,13 @@ class _TableReader:
             self.cols[key] = i
 
     def row(self, lineno, cells):
-        if len(cells) < len(self.cols):
-            raise OutlineError(
-                f"baris {lineno}: jumlah kolom ({len(cells)}) kurang dari header "
-                f"({len(self.cols)} kolom)")
-        return {k: (cells[i] if cells[i] != '' else None) for k, i in self.cols.items()}
+        # Sel kurang dari header (hanya mungkin di ekor) → kolom hilang = None
+        # (kontrak format v2 — kolom opsional `Sumber` berada di ujung tabel).
+        row = {}
+        for k, i in self.cols.items():
+            v = cells[i] if i < len(cells) else ''
+            row[k] = None if v == '' else v
+        return row
 
 
 def parse_outline(text):
@@ -58,6 +60,7 @@ def parse_outline(text):
     title = ''
     lanes, steps, flows = [], [], []
     lane_ids, step_ids = set(), set()
+    has_sumber = False
     section = None
     table = None
 
@@ -95,8 +98,10 @@ def parse_outline(text):
             step_id = row.get('id')
             if not step_id:
                 raise OutlineError(f"baris {lineno}: kolom ID kosong")
+            if 'sumber' in table.cols:
+                has_sumber = True
             steps.append({'id': step_id, 'lane': row.get('lane'), 'type': row.get('tipe') or row.get('type'),
-                          'name': row.get('nama') or row.get('name')})
+                          'name': row.get('nama') or row.get('name'), 'sumber': row.get('sumber')})
             step_ids.add(step_id)
         elif section == 'flows':
             flows.append({'from': row.get('dari') or row.get('from'), 'to': row.get('ke') or row.get('to'),
@@ -111,7 +116,7 @@ def parse_outline(text):
             if f[side] not in step_ids:
                 raise OutlineError(f"baris (Flows #{i}): node '{f[side]}' tidak ada di tabel Steps")
 
-    return {'title': title, 'lanes': lanes, 'steps': steps, 'flows': flows}
+    return {'title': title, 'lanes': lanes, 'steps': steps, 'flows': flows, 'has_sumber': has_sumber}
 
 
 def _local(tag):
