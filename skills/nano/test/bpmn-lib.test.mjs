@@ -23,8 +23,33 @@ test('parseOutline parses 3 tables by header', () => {
   const o = parseOutline(SRC);
   assert.equal(o.title, 'BPMN Outline — X: Y');
   assert.deepEqual(o.lanes[0], { id: 'L1', name: 'Penilai' });
-  assert.deepEqual(o.steps[1], { id: 'T_Login', lane: 'L1', type: 'userTask', name: 'Login aplikasi' });
+  assert.deepEqual(o.steps[1], { id: 'T_Login', lane: 'L1', type: 'userTask', name: 'Login aplikasi', sumber: null });
   assert.deepEqual(o.flows[0], { from: 'Start_1', to: 'T_Login', label: null });
+});
+
+const SRC_SUMBER = SRC
+  .replace('| ID | Lane | Tipe | Nama |', '| ID | Lane | Tipe | Nama | Sumber |')
+  .replace('|----|------|------|------|', '|----|------|------|------|--------|')
+  .replace('| T_Login | L1 | userTask | Login aplikasi |', '| T_Login | L1 | userTask | Login aplikasi | PRD §6-2 |');
+
+test('sumber column parsed & hasSumber flag', () => {
+  const o = parseOutline(SRC_SUMBER);
+  assert.equal(o.hasSumber, true);
+  assert.equal(o.steps[0].sumber, null);
+  assert.equal(o.steps[1].sumber, 'PRD §6-2');
+});
+
+test('legacy outline without sumber still parses', () => {
+  const o = parseOutline(SRC);
+  assert.equal(o.hasSumber, false);
+  assert.equal(o.steps[1].sumber, null);
+});
+
+test('trailing short row tolerated (missing tail cell → null)', () => {
+  const short = SRC_SUMBER.replace('| T_Login | L1 | userTask | Login aplikasi | PRD §6-2 |',
+    '| T_Login | L1 | userTask | Login aplikasi |');
+  const o = parseOutline(short);
+  assert.equal(o.steps[1].sumber, null);
 });
 
 test('unknown lane ref raises OutlineError mentioning id', () => {

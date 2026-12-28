@@ -48,15 +48,12 @@ class TableReader {
   }
 
   row(lineno, cs) {
-    const keys = Object.keys(this.cols);
-    if (cs.length < keys.length) {
-      throw new OutlineError(
-        `baris ${lineno}: jumlah kolom (${cs.length}) kurang dari header (${keys.length} kolom)`);
-    }
+    // Sel kurang dari header (hanya mungkin di ekor) → kolom hilang = null
+    // (kontrak format v2 — kolom opsional `Sumber` berada di ujung tabel).
     const row = {};
-    for (const k of keys) {
+    for (const k of Object.keys(this.cols)) {
       const v = cs[this.cols[k]];
-      row[k] = v === '' ? null : v;
+      row[k] = v === undefined || v === '' ? null : v;
     }
     return row;
   }
@@ -67,6 +64,7 @@ export function parseOutline(text) {
   let title = '';
   const lanes = [], steps = [], flows = [];
   const laneIds = new Set(), stepIds = new Set();
+  let hasSumber = false;
   let section = null, table = null;
 
   for (let i = 0; i < lines.length; i++) {
@@ -103,7 +101,8 @@ export function parseOutline(text) {
     } else if (section === 'steps') {
       const id = row.id;
       if (!id) throw new OutlineError(`baris ${lineno}: kolom ID kosong`);
-      steps.push({ id, lane: row.lane, type: row.tipe || row.type, name: row.nama || row.name });
+      if ('sumber' in table.cols) hasSumber = true;
+      steps.push({ id, lane: row.lane, type: row.tipe || row.type, name: row.nama || row.name, sumber: row.sumber ?? null });
       stepIds.add(id);
     } else if (section === 'flows') {
       flows.push({ from: row.dari || row.from, to: row.ke || row.to, label: row.label });
@@ -124,5 +123,5 @@ export function parseOutline(text) {
     }
   });
 
-  return { title, lanes, steps, flows };
+  return { title, lanes, steps, flows, hasSumber };
 }
