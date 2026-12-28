@@ -8,6 +8,8 @@ import textwrap
 import unittest
 
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts', 'lint-outline-bpmn.py')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
+from bpmn_lib import TECH_TERMS  # noqa: E402
 
 OUT_OK = textwrap.dedent('''\
     # BPMN Outline — Uji: lint
@@ -101,6 +103,52 @@ class TestLintOutline(unittest.TestCase):
         self.assertEqual(rc, 2, out)          # need-user menang atas fail
         self.assertIn('alur', out)            # temuan fail tetap dicetak
         self.assertIn('T_Pilih', out)         # temuan need-user juga
+
+    # ---- L5–L7 (anti-halu) ----
+
+    def test_tech_terms_memuat_kasus_nyata(self):
+        nama = [lbl for lbl, _ in TECH_TERMS]
+        for wajib in ('updateOrCreate', 'polimorfik', 'read-only', 'guard', 'API',
+                      'snake_case', 'camelCase'):
+            self.assertIn(wajib, nama)
+
+    def test_istilah_teknis_exit_1(self):
+        rc, out = run_lint(OUT_OK.replace('Pilih bidang ilmu dan verdict | PRD §6-4',
+                                          'Pilih bidang ilmu (updateOrCreate) | PRD §6-4'))
+        self.assertEqual(rc, 1, out)
+        self.assertIn('updateOrCreate', out)
+        self.assertIn('T_Pilih', out)
+
+    def test_snake_case_status_internal_exit_1(self):
+        rc, out = run_lint(OUT_OK.replace('Simpan verdict dosen', 'Ubah status ke prodi_selesai'))
+        self.assertEqual(rc, 1, out)
+        self.assertIn('snake_case', out)
+
+    def test_gateway_dobel_negasi_exit_1(self):
+        rc, out = run_lint(OUT_OK.replace('Sudah sesuai?', 'Tidak sesuai?')
+                           .replace('| G_Sesuai | S_Simpan | Ya |', '| G_Sesuai | S_Simpan | tidak (sesuai) |'))
+        self.assertEqual(rc, 1, out)
+        self.assertIn('dobel-negasi', out)
+
+    def test_gateway_negasi_tunggal_warn_exit_0(self):
+        rc, out = run_lint(OUT_OK.replace('Sudah sesuai?', 'Tidak sesuai?')
+                           .replace('| G_Sesuai | E | Tidak |', '| G_Sesuai | E | Lewati |'))
+        self.assertEqual(rc, 0, out)
+        self.assertIn('[WARN] negasi-tunggal', out)
+
+    def test_gateway_positif_label_tidak_aman_exit_0(self):
+        # Pertanyaan positif + label "Tidak" = penggunaan sah — TANPA warn negasi.
+        rc, out = run_lint(OUT_OK)
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn('negasi', out)
+
+    def test_lane_tunggal_dengan_sistem_warn_exit_0(self):
+        satu_lane = OUT_OK.replace('| L2 | Sistem |\n', '') \
+            .replace('| S_Simpan | L2 |', '| S_Simpan | L1 |') \
+            .replace('| E | L2 |', '| E | L1 |')
+        rc, out = run_lint(satu_lane)
+        self.assertEqual(rc, 0, out)
+        self.assertIn('[WARN] lane-tunggal', out)
 
 
 if __name__ == '__main__':

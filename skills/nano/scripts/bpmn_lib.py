@@ -5,6 +5,27 @@
 import re
 import xml.etree.ElementTree as ET
 
+# Daftar istilah teknis yang dilarang di label langkah/flow BPMN (spec anti-halu
+# 2026-12-28 §5.3-L5) — SATU sumber kebenaran; lint-outline-bpmn.py memakai ini.
+# API/SQL/CRUD case-sensitive: "api" = kata benda Indonesia ("api"), jangan false-positive.
+TECH_TERMS = [
+    ('updateOrCreate', re.compile(r'updateOrCreate', re.IGNORECASE)),
+    ('camelCase', re.compile(r'\b[a-z]+[A-Z][A-Za-z]*\b')),
+    ('snake_case', re.compile(r'\b[a-z0-9]+(?:_[a-z0-9]+)+\b')),
+    ('polimorfik', re.compile(r'polimorf', re.IGNORECASE)),
+    ('read-only', re.compile(r'read[\s-]?only', re.IGNORECASE)),
+    ('guard', re.compile(r'\bguard\b', re.IGNORECASE)),
+    ('idempoten', re.compile(r'idempoten', re.IGNORECASE)),
+    ('nullable', re.compile(r'nullable', re.IGNORECASE)),
+    ('foreign key', re.compile(r'foreign\s+key', re.IGNORECASE)),
+    ('endpoint', re.compile(r'\bendpoint\b', re.IGNORECASE)),
+    ('API', re.compile(r'\bAPI\b')),
+    ('SQL', re.compile(r'\bSQL\b')),
+    ('CRUD', re.compile(r'\bCRUD\b')),
+    ('database', re.compile(r'\bdatabase\b|\bDB\b', re.IGNORECASE)),
+    ('path', re.compile(r'(?:^|\s)/[A-Za-z0-9_\-./]+')),
+]
+
 # Tipe elemen flow-node di BPMN semantic (local tag).
 FLOW_NODE_TAGS = {
     'startEvent': 'start', 'endEvent': 'end',

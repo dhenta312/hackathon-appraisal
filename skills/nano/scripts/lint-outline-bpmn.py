@@ -9,11 +9,20 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bpmn_lib import OutlineError, parse_outline  # noqa: E402
+from bpmn_lib import OutlineError, TECH_TERMS, parse_outline  # noqa: E402
 
 # Tipe langkah yang wajib bersumber (start/end dikecualikan — bukan langkah proses).
 TASK_LIKE = {'task', 'usertask', 'servicetask', 'manualtask', 'businessruletask',
              'sendtask', 'receivetask', 'callactivity', 'gateway'}
+# Tipe yang dieksekusi SISTEM — pemicu peringatan lane-tunggal (L7).
+SYSTEM_TYPES = {'servicetask', 'sendtask', 'receivetask', 'businessruletask'}
+# Kata negasi untuk pemeriksaan gateway (L6) — pertanyaan gateway idealnya positif.
+NEGATIONS = ('tidak', 'belum', 'bukan', 'jangan', 'batal')
+
+
+def _bernegasi(teks):
+    t = (teks or '').lower()
+    return any(n in t for n in NEGATIONS)
 
 
 def lint(parsed, raw):
@@ -52,7 +61,49 @@ def lint(parsed, raw):
                 findings.append(('need-user', 'perlu-konfirmasi',
                                  f"{s['id']}: Sumber masih PERLU-KONFIRMASI — tanyakan ke user"))
 
-    # L5–L7 (istilah teknis, gateway negasi, lane sistem) — Task 4.
+    # L5 — istilah teknis di Nama langkah & label flow (fail).
+    def _term_pertama(teks):
+        for nama, pat in TECH_TERMS:
+            if pat.search(teks):
+                return nama
+        return None
+
+    for s in parsed['steps']:
+        term = _term_pertama(s.get('name') or '')
+        if term:
+            findings.append(('fail', 'istilah-teknis',
+                             f"{s['id']} memuat '{term}': '{s.get('name')}' — pakai bahasa proses bisnis"))
+    for f in parsed['flows']:
+        label = f.get('label') or ''
+        term = _term_pertama(label)
+        if term:
+            findings.append(('fail', 'istilah-teknis',
+                             f"flow {f['from']}→{f['to']} memuat '{term}': '{label}'"))
+
+    # L6 — gateway: pertanyaan ber-negasi + cabang ber-negasi = dobel negasi (fail);
+    #      negasi di pertanyaan saja = peringatan (pertanyaan idealnya positif).
+    out_labels = {}
+    for f in parsed['flows']:
+        if f.get('label'):
+            out_labels.setdefault(f['from'], []).append(f['label'])
+    for g in (s for s in parsed['steps'] if (s.get('type') or '').lower() == 'gateway'):
+        if not _bernegasi(g.get('name')):
+            continue
+        if any(_bernegasi(lbl) for lbl in out_labels.get(g['id'], [])):
+            findings.append(('fail', 'dobel-negasi',
+                             f"{g['id']} '{g.get('name')}': pertanyaan & cabang sama-sama ber-negasi — "
+                             f"ubah pertanyaan ke bentuk positif"))
+        else:
+            findings.append(('warn', 'negasi-tunggal',
+                             f"{g['id']} '{g.get('name')}': pertanyaan ber-negasi — "
+                             f"pertimbangkan bentuk positif (mis. 'Sudah sesuai?')"))
+
+    # L7 — langkah sistem dalam outline 1 lane (warn): aktor manusia vs sistem sebaiknya dipisah.
+    ada_sistem = any((s.get('type') or '').lower() in SYSTEM_TYPES for s in parsed['steps'])
+    if ada_sistem and len(parsed['lanes']) == 1:
+        findings.append(('warn', 'lane-tunggal',
+                         'ada langkah sistem dalam 1 lane — pertimbangkan lane terpisah '
+                         'aktor manusia vs sistem'))
 
     return findings
 
