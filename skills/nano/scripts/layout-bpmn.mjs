@@ -169,12 +169,13 @@ export function buildLayout(parsed) {
     const entry = t.cy + spread(inTotal.get(f.to), ii);
     let kind;
     if (tx1 > sx2 && Math.abs(exit - entry) < 0.5) kind = 'straight';
+    else if (tx1 > sx2 && ct - cs === 1 && Math.abs(exit - entry) <= 30) kind = 'jog';   // se-band: L kecil hampir lurus
     else if (tx1 > sx2 && ct - cs === 1) kind = 'branch';
     else kind = 'bottom';
     return { i, f, s, t, sx2, tx1, io, ii, exit, entry, kind };
   });
 
-  // Pass 1 — straight & branch; semua vertikal dicatat agar pass 2 bisa menghindar.
+  // Pass 1 — straight/jog/branch; semua vertikal dicatat agar pass 2 bisa menghindar.
   const usedX = [];
   const nearUsed = (x) => usedX.some((u) => Math.abs(u - x) < 14);
   const built = new Array(flows.length);
@@ -183,9 +184,17 @@ export function buildLayout(parsed) {
     const { f, s, sx2, tx1, io, exit, entry, i } = r;
     let waypoints;
     let labelRect = null;
-    if (r.kind === 'straight') {
-      waypoints = [[sx2, exit], [tx1, entry]];                          // lurus horizontal
-      if (f.label) labelRect = { x: sx2 + 2, y: exit - 25, w: lw(f.label), h: 14 };  // rata-kiri: bebas drop vertikal sibling
+    if (r.kind === 'straight' || r.kind === 'jog') {
+      const mx = r.kind === 'straight' ? null : (sx2 + tx1) / 2;
+      waypoints = mx === null
+        ? [[sx2, exit], [tx1, entry]]
+        : [[sx2, exit], [mx, exit], [mx, entry], [tx1, entry]];         // L kecil hampir lurus (se-band)
+      if (f.label) {
+        const ly = Math.min(exit, entry) - 25;
+        labelRect = mx === null
+          ? { x: sx2 + 2, y: exit - 25, w: lw(f.label), h: 14 }          // rata-kiri: bebas drop vertikal sibling
+          : { x: mx - lw(f.label) / 2, y: ly, w: lw(f.label), h: 14 };
+      }
     } else {
       const n = outTotal.get(f.from);
       const top = s.y, bottom = s.y + s.h, cx = s.x + s.w / 2;

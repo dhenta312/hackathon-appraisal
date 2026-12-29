@@ -42,4 +42,12 @@ ortogonal, label muat, tanpa garis tumpang tindih, label bebas tabrakan). Urutan
 - **v3 — regenerate** dari outline yang sama (persetujuan tetap berlaku; isi outline tak
   berubah): lint 0 · generate 0 · **validasi 12/12 PASS ×2** · render 3120×2200.
 
-**Vonis v3:** menunggu cek visual & vonis user (nano text-only — tidak menvonis gambar).
+- **v3 — vonis user: MASIH TIDAK LOLOS.** Ground-truth render (bpmn-js elementRegistry)
+  menunjukkan 0 tabrakan terukur, tetapi **penempatan tidak wajar**: cabang ke target
+  se-band (satu baris visual) dipaksa memutar atas/bawah kotak — contoh `G_Verdict →
+  T_Catatan`, `G_Pia → T_NilaiPia`.
+- **v4 — perbaikan penempatan**: target se-band (jog ≤ 30px) kini memakai **L kecil
+  hampir lurus**, bukan bump atas/bawah; bump hanya untuk target yang benar-benar di
+  atas/bawah. Validasi 12/12 PASS ×2; ground-truth render: 0 edge×edge, 0 tabrakan label.
+
+**Vonis v4:** menunggu cek visual & vonis user (nano text-only — tidak menvonis gambar).
