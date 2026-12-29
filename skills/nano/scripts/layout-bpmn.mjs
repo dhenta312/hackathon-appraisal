@@ -157,10 +157,8 @@ export function buildLayout(parsed) {
   }
   const outSeen = new Map(), inSeen = new Map();
   const maxY = Math.max(...shapes.map((sh) => sh.y + sh.h));
-  let bottomK = 0;
-  let bottomMax = 0;
   const lw = (w) => Math.min(110, Math.max(30, (w || '').length * P.CHAR_W));
-  const edges = flows.map((f, i) => {
+  const plan = flows.map((f, i) => {
     const s = posOf.get(f.from), t = posOf.get(f.to);
     const cs = col.get(f.from), ct = col.get(f.to);
     const sx2 = s.x + s.w, tx1 = t.x;
@@ -169,44 +167,79 @@ export function buildLayout(parsed) {
     const spread = (n, k) => (n > 1 ? Math.max(-24, Math.min(24, (k - (n - 1) / 2) * 30)) : 0);
     const exit = s.cy + spread(outTotal.get(f.from), io);
     const entry = t.cy + spread(inTotal.get(f.to), ii);
+    let kind;
+    if (tx1 > sx2 && Math.abs(exit - entry) < 0.5) kind = 'straight';
+    else if (tx1 > sx2 && ct - cs === 1) kind = 'branch';
+    else kind = 'bottom';
+    return { i, f, s, t, sx2, tx1, io, ii, exit, entry, kind };
+  });
+
+  // Pass 1 — straight & branch; semua vertikal dicatat agar pass 2 bisa menghindar.
+  const usedX = [];
+  const nearUsed = (x) => usedX.some((u) => Math.abs(u - x) < 14);
+  const built = new Array(flows.length);
+  for (const r of plan) {
+    if (r.kind === 'bottom') continue;
+    const { f, s, sx2, tx1, io, exit, entry, i } = r;
     let waypoints;
     let labelRect = null;
-    if (tx1 > sx2 && Math.abs(exit - entry) < 0.5) {
+    if (r.kind === 'straight') {
       waypoints = [[sx2, exit], [tx1, entry]];                          // lurus horizontal
       if (f.label) labelRect = { x: sx2 + 2, y: exit - 25, w: lw(f.label), h: 14 };  // rata-kiri: bebas drop vertikal sibling
-    } else if (tx1 > sx2 && ct - cs === 1) {
+    } else {
       const n = outTotal.get(f.from);
       const top = s.y, bottom = s.y + s.h, cx = s.x + s.w / 2;
       if (n === 1) {
         const mx = (sx2 + tx1) / 2;
         waypoints = [[sx2, exit], [mx, exit], [mx, entry], [tx1, entry]];
         if (f.label) labelRect = { x: mx - lw(f.label) / 2, y: Math.min(exit, entry) - 25, w: lw(f.label), h: 14 };
+        usedX.push(mx);
       } else if (io === 0) {                          // cabang pertama — LEWAT ATAS kotak
         const ty = top - 18;
         const mx = sx2 + 40;
         waypoints = [[cx, top], [cx, ty], [mx, ty], [mx, entry], [tx1, entry]];
         if (f.label) labelRect = { x: sx2 + 2, y: ty - 18, w: lw(f.label), h: 14 };
+        usedX.push(cx, mx);
       } else if (io === n - 1) {                      // cabang terakhir — LEWAT BAWAH kotak
         const byy = bottom + 18;
         const mx = sx2 + 40 + io * 18;
         waypoints = [[cx, bottom], [cx, byy], [mx, byy], [mx, entry], [tx1, entry]];
         if (f.label) labelRect = { x: sx2 + 2, y: byy + 4, w: lw(f.label), h: 14 };
+        usedX.push(cx, mx);
       } else {                                        // cabang tengah — sisi kanan, exit sebar
         const mx = sx2 + 40 + io * 18;
         waypoints = [[sx2, exit], [mx, exit], [mx, entry], [tx1, entry]];
         if (f.label) labelRect = { x: sx2 + 2, y: exit - 25, w: lw(f.label), h: 14 };
+        usedX.push(mx);
       }
-    } else {
-      const k = bottomK++;
-      const by = maxY + 36 + k * 30;                                    // koridor unik per edge
-      const bx = sx2 + 48;                                              // di luar lebar label cabang (≤sx2+44)
-      const kx = Math.max(tx1 - 30, MARGIN / 2);
-      waypoints = [[sx2, exit], [bx, exit], [bx, by], [kx, by], [kx, entry], [tx1, entry]];
-      if (f.label) labelRect = { x: (bx + kx) / 2 - lw(f.label) / 2, y: by - 25, w: lw(f.label), h: 14 };
-      bottomMax = Math.max(bottomMax, by);
     }
-    return { id: `Flow_${i + 1}`, source: f.from, target: f.to, label: f.label || null, labelRect, waypoints };
-  });
+    built[i] = { id: `Flow_${i + 1}`, source: f.from, target: f.to, label: f.label || null, labelRect, waypoints };
+  }
+
+  // Pass 2 — bottom (spin-back / lompat kolom): keluar BAWAH source lalu gutter kiri.
+  // Gutter menghindari vertikal terpakai (nudge 14px) — tanpa batang pada garis baris
+  // (rule 11) dan tanpa menembus kotak satu-kolom di bawahnya (rule 8; pilot v3).
+  let bottomK = 0;
+  let bottomMax = 0;
+  for (const r of plan) {
+    if (r.kind !== 'bottom') continue;
+    const { f, s, tx1, entry, i } = r;
+    const k = bottomK++;
+    const by = maxY + 36 + k * 30;                                      // koridor unik per edge
+    const kx = Math.max(tx1 - 30 - k * 14, MARGIN / 2);
+    let gx = s.x - 40;                                                  // gutter antar-kolom — bebas kotak
+    while (nearUsed(gx)) gx -= 14;
+    usedX.push(gx, kx);
+    const ey = s.y + s.h + 14;                                          // horizontal exit bawah kotak
+    const waypoints = [[s.x + 20, s.y + s.h], [s.x + 20, ey], [gx, ey], [gx, by], [kx, by], [kx, entry], [tx1, entry]];
+    const labelRect = f.label
+      ? { x: (gx + kx) / 2 - lw(f.label) / 2, y: by - 25, w: lw(f.label), h: 14 }
+      : null;
+    bottomMax = Math.max(bottomMax, by);
+    built[i] = { id: `Flow_${i + 1}`, source: f.from, target: f.to, label: f.label || null, labelRect, waypoints };
+  }
+
+  const edges = built;
 
   return {
     canvas: { w: laneW, h: Math.max(y + MARGIN, bottomMax + 40) },

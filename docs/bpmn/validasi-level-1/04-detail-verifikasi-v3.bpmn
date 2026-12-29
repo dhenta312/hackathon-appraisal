@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_BPMN-Outline-Validasi-Level-1-PAKX-Detai"
+                  targetNamespace="http://bpmn.io/schema/bpmn">
+
+  <bpmn:collaboration id="Collaboration_BPMN-Outline-Validasi-Level-1-PAKX-Detai">
+    <bpmn:participant id="Participant_BPMN-Outline-Validasi-Level-1-PAKX-Detai" name="BPMN Outline — Validasi Level 1 (PAKX): Detail Verifikasi Data Diri &amp; Kegiatan" processRef="Process_BPMN-Outline-Validasi-Level-1-PAKX-Detai" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_BPMN-Outline-Validasi-Level-1-PAKX-Detai" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_BPMN-Outline-Validasi-Level-1-PAKX-Detai">
+      <bpmn:lane id="Lane_L1" name="Operator Prodi">
+        <bpmn:flowNodeRef>Start_Detail</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_BukaDataDiri</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_DataDiri</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>G_Verdict</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Catatan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_BukaKegiatan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Kegiatan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>G_Tuntas</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Simpan</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_L2" name="Sistem PAK">
+        <bpmn:flowNodeRef>S_SimpanVerdict</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>S_Status</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Selesai</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="Start_Detail" name="Mulai">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:userTask id="T_BukaDataDiri" name="Buka tab Data Diri">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:userTask id="T_DataDiri" name="Pilih bidang ilmu (Sesuai / Disesuaikan) dan verdict (Sesuai / Tidak sesuai)">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="G_Verdict" name="Sudah sesuai?">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="T_Catatan" name="Isi catatan (wajib bila tidak sesuai)">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:userTask id="T_BukaKegiatan" name="Buka tab Validasi Kegiatan">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:userTask id="T_Kegiatan" name="Nilai tiap kegiatan (Layak / Tidak layak + catatan, bisa massal)">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="G_Tuntas" name="Data diri dan semua kegiatan sudah selesai?">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="T_Simpan" name="Klik Simpan validasi — modal «Apakah Anda yakin?» lalu Ya">
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="S_SimpanVerdict" name="Simpan verdict dosen dan seluruh verdict kegiatan">
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="S_Status" name="Ubah status usulan menjadi prodi selesai">
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="End_Selesai" name="Detail verifikasi selesai">
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Start_Detail" targetRef="T_BukaDataDiri" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="T_BukaDataDiri" targetRef="T_DataDiri" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="T_DataDiri" targetRef="G_Verdict" />
+    <bpmn:sequenceFlow id="Flow_4" name="Tidak" sourceRef="G_Verdict" targetRef="T_Catatan" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="T_Catatan" targetRef="T_BukaKegiatan" />
+    <bpmn:sequenceFlow id="Flow_6" name="Ya" sourceRef="G_Verdict" targetRef="T_BukaKegiatan" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="T_BukaKegiatan" targetRef="T_Kegiatan" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="T_Kegiatan" targetRef="G_Tuntas" />
+    <bpmn:sequenceFlow id="Flow_9" name="Belum lengkap" sourceRef="G_Tuntas" targetRef="T_Kegiatan" />
+    <bpmn:sequenceFlow id="Flow_10" name="Ya" sourceRef="G_Tuntas" targetRef="T_Simpan" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="T_Simpan" targetRef="S_SimpanVerdict" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="S_SimpanVerdict" targetRef="S_Status" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="S_Status" targetRef="End_Selesai" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_BPMN-Outline-Validasi-Level-1-PAKX-Detai">
+    <bpmndi:BPMNPlane id="BPMNPlane_BPMN-Outline-Validasi-Level-1-PAKX-Detai" bpmnElement="Collaboration_BPMN-Outline-Validasi-Level-1-PAKX-Detai">
+      <bpmndi:BPMNShape id="Participant_BPMN-Outline-Validasi-Level-1-PAKX-Detai_di" bpmnElement="Participant_BPMN-Outline-Validasi-Level-1-PAKX-Detai">
+        <dc:Bounds x="40" y="40" width="2682" height="320" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_L1_di" bpmnElement="Lane_L1">
+        <dc:Bounds x="40" y="40" width="2682" height="160" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_L2_di" bpmnElement="Lane_L2">
+        <dc:Bounds x="40" y="200" width="2682" height="160" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_Detail_di" bpmnElement="Start_Detail">
+        <dc:Bounds x="180" y="80" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_BukaDataDiri_di" bpmnElement="T_BukaDataDiri">
+        <dc:Bounds x="296" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_DataDiri_di" bpmnElement="T_DataDiri">
+        <dc:Bounds x="476" y="80" width="240" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="G_Verdict_di" bpmnElement="G_Verdict">
+        <dc:Bounds x="796" y="80" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Catatan_di" bpmnElement="T_Catatan">
+        <dc:Bounds x="926" y="80" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_BukaKegiatan_di" bpmnElement="T_BukaKegiatan">
+        <dc:Bounds x="1156" y="80" width="110" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Kegiatan_di" bpmnElement="T_Kegiatan">
+        <dc:Bounds x="1346" y="80" width="240" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="G_Tuntas_di" bpmnElement="G_Tuntas">
+        <dc:Bounds x="1666" y="80" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Simpan_di" bpmnElement="T_Simpan">
+        <dc:Bounds x="1796" y="80" width="220" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_SimpanVerdict_di" bpmnElement="S_SimpanVerdict">
+        <dc:Bounds x="2096" y="240" width="190" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Status_di" bpmnElement="S_Status">
+        <dc:Bounds x="2366" y="240" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Selesai_di" bpmnElement="End_Selesai">
+        <dc:Bounds x="2606" y="240" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1"><di:waypoint x="216" y="98" /><di:waypoint x="256" y="98" /><di:waypoint x="256" y="120" /><di:waypoint x="296" y="120" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2"><di:waypoint x="396" y="120" /><di:waypoint x="476" y="120" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3"><di:waypoint x="716" y="120" /><di:waypoint x="756" y="120" /><di:waypoint x="756" y="105" /><di:waypoint x="796" y="105" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4"><di:waypoint x="821" y="80" /><di:waypoint x="821" y="62" /><di:waypoint x="886" y="62" /><di:waypoint x="886" y="120" /><di:waypoint x="926" y="120" /><bpmndi:BPMNLabel><dc:Bounds x="848" y="44" width="35" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5"><di:waypoint x="1076" y="120" /><di:waypoint x="1116" y="120" /><di:waypoint x="1116" y="105" /><di:waypoint x="1156" y="105" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6"><di:waypoint x="816" y="130" /><di:waypoint x="816" y="144" /><di:waypoint x="742" y="144" /><di:waypoint x="742" y="356" /><di:waypoint x="1126" y="356" /><di:waypoint x="1126" y="135" /><di:waypoint x="1156" y="135" /><bpmndi:BPMNLabel><dc:Bounds x="919" y="331" width="30" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7"><di:waypoint x="1266" y="120" /><di:waypoint x="1306" y="120" /><di:waypoint x="1306" y="105" /><di:waypoint x="1346" y="105" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8"><di:waypoint x="1586" y="120" /><di:waypoint x="1626" y="120" /><di:waypoint x="1626" y="105" /><di:waypoint x="1666" y="105" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9"><di:waypoint x="1686" y="130" /><di:waypoint x="1686" y="144" /><di:waypoint x="1612" y="144" /><di:waypoint x="1612" y="386" /><di:waypoint x="1302" y="386" /><di:waypoint x="1302" y="135" /><di:waypoint x="1346" y="135" /><bpmndi:BPMNLabel><dc:Bounds x="1411.5" y="361" width="91" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10"><di:waypoint x="1716" y="120" /><di:waypoint x="1796" y="120" /><bpmndi:BPMNLabel><dc:Bounds x="1718" y="95" width="30" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11"><di:waypoint x="2016" y="120" /><di:waypoint x="2056" y="120" /><di:waypoint x="2056" y="280" /><di:waypoint x="2096" y="280" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12"><di:waypoint x="2286" y="280" /><di:waypoint x="2366" y="280" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13"><di:waypoint x="2526" y="280" /><di:waypoint x="2566" y="280" /><di:waypoint x="2566" y="258" /><di:waypoint x="2606" y="258" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

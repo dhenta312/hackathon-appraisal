@@ -23,9 +23,23 @@
 | 4 | Lane aktor diratakan | 03: 3 lane (`Dosen` · `Operator Prodi` · `Sistem PAK`); 04: 2 lane (`Operator Prodi` · `Sistem PAK`) — langkah sistem semua di lane Sistem | `Operator Prodi` vs `Sistem PAK` | ✅ hilang |
 | 5 | Titik mulai proses dilewatkan | Langkah pertama setelah start = `T_Usul — Mengusulkan ajuan PAK` (Dosen), sumber: PRD-Pengajuan-AK (dikonfirmasi user) | `Mengusulkan ajuan` sebagai langkah pertama | ✅ hilang |
 
-**Kondisi struktur:** validator 10/10 PASS ×2 (setia outline, tanpa overlap, ortogonal,
-label muat). Urutan langkah mengikuti narasi PRD §6 langkah demi langkah (§6-1 buka menu →
+**Kondisi struktur:** validator **12/12 PASS ×2** (setia outline, tanpa overlap shape,
+ortogonal, label muat, tanpa garis tumpang tindih, label bebas tabrakan). Urutan langkah mengikuti narasi PRD §6 langkah demi langkah (§6-1 buka menu →
 §6-2 dashboard/urutan PIA → §6-3 PIA kondisional → §6-4 dua tab → §6-5 simpan+modal →
 §6-6 sistem simpan & ubah status).
 
-**Vonis:** menunggu cek visual & vonis user (nano text-only — tidak menvonis gambar).
+## Riwayat iterasi
+
+- **v2 — vonis user: TIDAK LOLOS.** Garis saling tumpang tindih & tulisan tertimpa garis
+  di kedua PNG (6+4 edge×edge overlap, 19+16 label collision — terverifikasi numerik dari
+  DI). Akar masalah: porta cabang tunggal, koridor bawah bersama, label di midpoint;
+  validator tak punya aturan edge×edge & label×shape/garis.
+- **Perbaikan toolchain** (commit `70f41f1` + lanjutan): cabang pertama lewat ATAS /
+  terakhir lewat BAWAH kotak gateway, koridor bawah unik per edge, keluar-bawah-source
+  lewat gutter antar-kolom (menghindari vertikal terpakai, dua-pass), labelRect dihitung
+  layout, validator +2 aturan (11: garis tumpang tindih; 12: label menabrak shape/garis
+  flow lain). Suite: Python 90/90 · Node 37/37.
+- **v3 — regenerate** dari outline yang sama (persetujuan tetap berlaku; isi outline tak
+  berubah): lint 0 · generate 0 · **validasi 12/12 PASS ×2** · render 3120×2200.
+
+**Vonis v3:** menunggu cek visual & vonis user (nano text-only — tidak menvonis gambar).
