@@ -91,11 +91,25 @@ export function buildLayout(parsed) {
   const maxW = new Array(nCols).fill(P.EVENT);
   for (const s of steps) maxW[col.get(s.id)] = Math.max(maxW[col.get(s.id)], sizeOf.get(s.id).w);
 
+  // Estimasi lebar teks label (dipakai di sini & routing).
+  const lw = (w) => Math.min(110, Math.max(30, (w || '').length * P.CHAR_W));
+
+  // Gap ekstra untuk edge adjacent berlabel yang labelnya lebih lebar dari GAP_X —
+  // label muat di antara dua kotak tanpa menimpa shape (temuan fixture jog-channel).
+  const gapBoost = new Map();   // col sumber -> px ekstra
+  for (const f of flows) {
+    if (!f.label) continue;
+    const cs = col.get(f.from), ct = col.get(f.to);
+    if (ct - cs !== 1) continue;
+    const need = lw(f.label) * 2 + 56 - P.GAP_X;   // ruang utk label dua sisi drop vertikal
+    if (need > 0) gapBoost.set(cs, Math.max(gapBoost.get(cs) || 0, need));
+  }
+
   const colX = [];
   let x = MARGIN + P.LANE_HEADER_W;
   for (let c = 0; c < nCols; c++) {
     colX.push(x);
-    x += maxW[c] + P.GAP_X;
+    x += maxW[c] + P.GAP_X + (gapBoost.get(c) || 0);
   }
   const laneW = x - P.GAP_X + MARGIN;
 
@@ -157,7 +171,6 @@ export function buildLayout(parsed) {
   }
   const outSeen = new Map(), inSeen = new Map();
   const maxY = Math.max(...shapes.map((sh) => sh.y + sh.h));
-  const lw = (w) => Math.min(110, Math.max(30, (w || '').length * P.CHAR_W));
   const plan = flows.map((f, i) => {
     const s = posOf.get(f.from), t = posOf.get(f.to);
     const cs = col.get(f.from), ct = col.get(f.to);
@@ -178,48 +191,85 @@ export function buildLayout(parsed) {
   // Pass 1 — straight/jog/branch; semua vertikal dicatat agar pass 2 bisa menghindar.
   const usedX = [];
   const nearUsed = (x) => usedX.some((u) => Math.abs(u - x) < 14);
+  // Alokasi x vertikal L-shape: hindari vertikal terpakai (nudge 14px) lalu daftarkan.
+  const allocMid = (lo, hi) => {
+    let x = (lo + hi) / 2;
+    while (nearUsed(x)) x += 14;
+    usedX.push(x);
+    return x;
+  };
+  const allocAt = (x0) => {
+    let x = x0;
+    while (nearUsed(x)) x += 14;
+    usedX.push(x);
+    return x;
+  };
   const built = new Array(flows.length);
+  // Alokasi rentang horizontal (label): geser ke kanan melewati vertikal terpakai.
+  const allocSpan = (x0, w) => {
+    let x = x0;
+    let moved = true;
+    while (moved) {
+      moved = false;
+      for (const u of usedX) {
+        if (u + 4 > x && u - 4 < x + w) { x = u + 6; moved = true; break; }
+      }
+    }
+    return x;
+  };
   for (const r of plan) {
     if (r.kind === 'bottom') continue;
     const { f, s, sx2, tx1, io, exit, entry, i } = r;
     let waypoints;
     let labelRect = null;
     if (r.kind === 'straight' || r.kind === 'jog') {
-      const mx = r.kind === 'straight' ? null : (sx2 + tx1) / 2;
+      const mx = r.kind === 'straight' ? null : allocMid(sx2, tx1);
       waypoints = mx === null
         ? [[sx2, exit], [tx1, entry]]
         : [[sx2, exit], [mx, exit], [mx, entry], [tx1, entry]];         // L kecil hampir lurus (se-band)
       if (f.label) {
-        const ly = Math.min(exit, entry) - 25;
-        labelRect = mx === null
-          ? { x: sx2 + 2, y: exit - 25, w: lw(f.label), h: 14 }          // rata-kiri: bebas drop vertikal sibling
-          : { x: mx - lw(f.label) / 2, y: ly, w: lw(f.label), h: 14 };
+        const w = lw(f.label);
+        const gapW = tx1 - sx2;
+        if (w <= gapW - 8) {
+          // muat di antara dua kotak: label di atas garis, menghindari vertikal sibling
+          const x = Math.min(allocSpan(sx2 + 2, w), tx1 - 4 - w);
+          const y = mx === null ? exit - 25 : Math.min(exit, entry) - 25;
+          labelRect = { x, y, w, h: 14 };
+        } else {
+          // label lebih lebar dari gap — naik ke strip di atas kotak (y bebas shape)
+          const mxUsed = mx === null ? (sx2 + tx1) / 2 : mx;
+          labelRect = { x: mxUsed - w / 2, y: Math.min(exit, entry) - 60, w, h: 14 };
+        }
       }
     } else {
       const n = outTotal.get(f.from);
       const top = s.y, bottom = s.y + s.h, cx = s.x + s.w / 2;
       if (n === 1) {
-        const mx = (sx2 + tx1) / 2;
+        const mx = allocMid(sx2, tx1);
         waypoints = [[sx2, exit], [mx, exit], [mx, entry], [tx1, entry]];
-        if (f.label) labelRect = { x: mx - lw(f.label) / 2, y: Math.min(exit, entry) - 25, w: lw(f.label), h: 14 };
-        usedX.push(mx);
+        if (f.label) {
+          const w = lw(f.label);
+          const base = Math.min(exit, entry);
+          labelRect = w <= tx1 - sx2 - 8
+            ? { x: mx - w / 2, y: base - 25, w, h: 14 }
+            : { x: mx - w / 2, y: base - 60, w, h: 14 };                // lebar > gap — naik di atas kotak
+        }
       } else if (io === 0) {                          // cabang pertama — LEWAT ATAS kotak
         const ty = top - 18;
-        const mx = sx2 + 40;
+        const mx = allocAt(sx2 + 40);
         waypoints = [[cx, top], [cx, ty], [mx, ty], [mx, entry], [tx1, entry]];
         if (f.label) labelRect = { x: sx2 + 2, y: ty - 18, w: lw(f.label), h: 14 };
-        usedX.push(cx, mx);
+        usedX.push(cx);
       } else if (io === n - 1) {                      // cabang terakhir — LEWAT BAWAH kotak
         const byy = bottom + 18;
-        const mx = sx2 + 40 + io * 18;
+        const mx = allocAt(sx2 + 40 + io * 18);
         waypoints = [[cx, bottom], [cx, byy], [mx, byy], [mx, entry], [tx1, entry]];
         if (f.label) labelRect = { x: sx2 + 2, y: byy + 4, w: lw(f.label), h: 14 };
-        usedX.push(cx, mx);
+        usedX.push(cx);
       } else {                                        // cabang tengah — sisi kanan, exit sebar
-        const mx = sx2 + 40 + io * 18;
+        const mx = allocAt(sx2 + 40 + io * 18);
         waypoints = [[sx2, exit], [mx, exit], [mx, entry], [tx1, entry]];
         if (f.label) labelRect = { x: sx2 + 2, y: exit - 25, w: lw(f.label), h: 14 };
-        usedX.push(mx);
       }
     }
     built[i] = { id: `Flow_${i + 1}`, source: f.from, target: f.to, label: f.label || null, labelRect, waypoints };

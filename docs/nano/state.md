@@ -11,9 +11,38 @@
   (parser/driver/generator) + 68 test Python & 27 Node hijau + pilot end-to-end app
   penilaian (vonis **NO-GO**: 2 temuan app nyata — lihat arsip 2026-12-15).
   Tidak ada pekerjaan menggantung.
-- **Terakhir diperbarui:** 2026-12-21
+- **Terakhir diperbarui:** 2026-12-29
 
 ## Yang sudah selesai
+
+- **2026-12-29** — **Anti-halu BPMN nano: gerbang persetujuan + lint outline (selesai,
+  pilot LOLOS, branch `worktree-feat+nano-bpmn-antihalu`)** — laporan user: generate BPMN
+  sering "halu". Bukti: bedah Confluence "BPMN — Validasi Level 1" (nano vs revisi user
+  vs PRD) → 5 pola kesalahan. Spec: `docs/superpowers/specs/2026-12-28-nano-bpmn-antihalu-design.md`
+  (user pilih C = gerbang keras + outline anti-halu) → plan
+  `docs/superpowers/plans/2026-12-28-nano-bpmn-antihalu.md` (9 task TDD, eksekusi native).
+  - **Gerbang**: generator exit 3 tanpa baris `> Disetujui user:` valid; tolak `oleh: nano`
+    (self-approval) & tanggal invalid/masa depan. Keputusan user: langkah inti tanpa
+    sumber → **berhenti & bertanya**; `Sumber` boleh dari PRD/FSD atau langsung user.
+  - **Lint** `lint-outline-bpmn.py` (exit 0/1/2; 2 = tanya user): blok `> Alur:` wajib,
+    kolom `Sumber` wajib, istilah teknis (`TECH_TERMS`) & gateway dobel negasi ditolak,
+    negasi tunggal & lane-tunggal = peringatan.
+  - **Layout engine baru**: porta cabang tersebar (pertama atas, terakhir bawah), koridor
+    bawah unik, gutter antar-kolom dua-pass, `labelRect` dari layout, gap otomatis melebar
+    untuk label lebar (`gapBoost`), semua vertikal via allocator (`allocMid`/`allocAt`/
+    `allocSpan`). Validator kini **12 aturan** (+11 garis tumpang tindih, +12 label
+    menabrak shape/garis flow lain).
+  - **Pilot Validasi Level 1** (`docs/bpmn/validasi-level-1/`): outline -v2 disetujui
+    user (nama persetujuan "Dosen A" atas pilihan user); vonis v2 & v3 TIDAK LOLOS
+    (garis/label timpa — perbaikan engine 2 putaran); **v4 LOLOS**; v5 = regenerate
+    engine final (perbaikan regresi kanal jog hasil review akhir). Bukti: `pilot-bukti.md`
+    (termasuk kutipan verbatim jawaban user).
+  - **Deferred (dari review akhir)**: rule 12 belum cek label-vs-label & label-vs-header
+    lane; `has_sumber` diset saat baris data (tabel kosong → pesan kurang tepat);
+    `checkApproval` ambil baris persetujuan pertama; test overlap menulis tmp di root;
+    dukungan 2-loop dalam satu diagram (penyebab pilot dipecah 2 diagram).
+  - Suite akhir: Python 90/90 · Node 37/37. Review akhir (reviewer segar): "With fixes"
+    → 2 Important diperbaiki (regresi kanal jog + state.md), minor di-ledger.
 
 - **2026-12-20** — 🏆 **Tim "Avenger" juara 3 Hackathon BSI UII 2026** — project yang
   dilombakan: **nano** (repo ini). Kronologi: pengerjaan 9–15 Nov 2026 · presentasi

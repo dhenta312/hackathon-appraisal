@@ -52,3 +52,4 @@ ortogonal, label muat, tanpa garis tumpang tindih, label bebas tabrakan). Urutan
 
 - **v4 — VONIS USER: LOLOS** (2026-12-29). Kedua PNG diterima; 5 pola kesalahan lama
   tidak muncul; kerapian garis/label diterima setelah perbaikan penempatan se-band.
+  Jawaban user verbatim: *"ya, lolos. Selamat"*.

@@ -163,7 +163,7 @@ const segHitsRect = (p, q, r) => {
   return false;
 };
 
-const GEOM_FIXTURES = ['branch-cross-lane', 'spin-back', 'nested-gateway'];
+const GEOM_FIXTURES = ['branch-cross-lane', 'spin-back', 'nested-gateway', 'jog-channel'];
 
 test('geometri bersih: tidak ada dua segmen edge yang tumpang tindih', () => {
   for (const name of GEOM_FIXTURES) {
