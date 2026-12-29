@@ -50,4 +50,5 @@ ortogonal, label muat, tanpa garis tumpang tindih, label bebas tabrakan). Urutan
   hampir lurus**, bukan bump atas/bawah; bump hanya untuk target yang benar-benar di
   atas/bawah. Validasi 12/12 PASS ×2; ground-truth render: 0 edge×edge, 0 tabrakan label.
 
-**Vonis v4:** menunggu cek visual & vonis user (nano text-only — tidak menvonis gambar).
+- **v4 — VONIS USER: LOLOS** (2026-12-29). Kedua PNG diterima; 5 pola kesalahan lama
+  tidak muncul; kerapian garis/label diterima setelah perbaikan penempatan se-band.
