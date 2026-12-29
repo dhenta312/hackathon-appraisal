@@ -274,11 +274,78 @@ def check_geometry(outline, bpmn):
     return checks
 
 
+def check_overlap(bpmn):
+    """Aturan 11-12 (spec anti-halu 2026-12-28 — vonis user 'tidak lolos' pilot v2):
+    11 — tidak ada dua segmen edge colinear yang tumpang tindih;
+    12 — label flow tidak menimpa shape node maupun segmen garis flow LAIN."""
+    checks = []
+    eps = 0.5
+    seg_list = []
+    for e in bpmn['edges']:
+        wps = e['waypoints']
+        for i in range(1, len(wps)):
+            seg_list.append((e['flow'], (wps[i - 1], wps[i])))
+
+    # 11 — colinear overlap: dua segmen sejajar pada x/y sama dengan interval beririsan.
+    def _colinear_overlap(s1, s2):
+        (x1, y1), (x2, y2) = s1
+        (x3, y3), (x4, y4) = s2
+        if x1 == x2 and x3 == x4 and x1 == x3:
+            lo = max(min(y1, y2), min(y3, y4))
+            hi = min(max(y1, y2), max(y3, y4))
+            return ('V@x=%g y[%g..%g]' % (x1, lo, hi)) if hi - lo > eps else None
+        if y1 == y2 and y3 == y4 and y1 == y3:
+            lo = max(min(x1, x2), min(x3, x4))
+            hi = min(max(x1, x2), max(x3, x4))
+            return ('H@y=%g x[%g..%g]' % (y1, lo, hi)) if hi - lo > eps else None
+        return None
+
+    ov = []
+    for i in range(len(seg_list)):
+        for j in range(i + 1, len(seg_list)):
+            o = _colinear_overlap(seg_list[i][1], seg_list[j][1])
+            if o:
+                ov.append('%s × %s %s' % (seg_list[i][0], seg_list[j][0], o))
+    if ov:
+        checks.append({'rule': 11, 'ok': False, 'msg': 'garis tumpang tindih: ' + '; '.join(ov)})
+    else:
+        checks.append({'rule': 11, 'ok': True, 'msg': 'tidak ada segmen garis yang tumpang tindih'})
+
+    # 12 — label flow vs shape node & vs segmen garis flow lain (label atas garis sendiri sah).
+    node_ids = set(bpmn['flow_nodes'])
+    node_shapes = {i: bpmn['shape_of'][i] for i in node_ids if i in bpmn['shape_of']}
+    problems = []
+    for fid, r in (bpmn.get('labels') or {}).items():
+        rect = (r['x'], r['y'], r['x'] + r['w'], r['y'] + r['h'])
+        for nid, sh in node_shapes.items():
+            srect = (sh['x'], sh['y'], sh['x'] + sh['w'], sh['y'] + sh['h'])
+            if not (rect[2] <= srect[0] or rect[0] >= srect[2] or rect[3] <= srect[1] or rect[1] >= srect[3]):
+                problems.append('label %s menimpa shape %s' % (fid, nid))
+        for (eflow, (p, q)) in seg_list:
+            if eflow == fid:
+                continue
+            (x1, y1), (x2, y2) = p, q
+            if x1 == x2:
+                hit = rect[0] < x1 < rect[2] and max(min(y1, y2), rect[1]) < min(max(y1, y2), rect[3])
+            elif y1 == y2:
+                hit = rect[1] < y1 < rect[3] and max(min(x1, x2), rect[0]) < min(max(x1, x2), rect[2])
+            else:
+                hit = False
+            if hit:
+                problems.append('label %s tertimpa garis %s' % (fid, eflow))
+    if problems:
+        checks.append({'rule': 12, 'ok': False, 'msg': 'label menabrak: ' + '; '.join(sorted(set(problems)))})
+    else:
+        checks.append({'rule': 12, 'ok': True, 'msg': 'semua label bebas dari shape & garis flow lain'})
+
+    return checks
+
+
 def run_checks(outline_text, bpmn_text):
     """Parse kedua berkas lalu jalankan semua aturan → list {'rule','ok','msg'}."""
     outline = parse_outline(outline_text)
     bpmn = parse_bpmn(bpmn_text)
-    return check_structure(outline, bpmn) + check_geometry(outline, bpmn)
+    return check_structure(outline, bpmn) + check_geometry(outline, bpmn) + check_overlap(bpmn)
 
 
 def main(argv):

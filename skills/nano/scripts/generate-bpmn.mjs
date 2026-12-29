@@ -108,21 +108,14 @@ function generateXml(parsed) {
   }
 
   // DI edges — BPMNLabel sebagai ANAK BPMNEdge (schema-valid, dihormati bpmn-js;
-  // review Important #2). Dua flow yang segmen pertamanya sama (cabang split) →
-  // bounds label digeser vertikal agar tidak bertumpuk.
-  const labelSeen = new Map();
+  // review Important #2). Posisi label dihitung LAYOUT (labelRect — anti tabrakan,
+  // spec anti-halu 2026-12-28); generator hanya menyalinnya.
   for (const e of L.edges) {
     const wps = e.waypoints.map(([x, y]) => `<di:waypoint x="${x}" y="${y}" />`).join('');
     let inner = wps;
-    if (e.label) {
-      const [p1, p2] = e.waypoints;
-      const cx = Math.round((p1[0] + p2[0]) / 2);
-      const cyBase = Math.round((p1[1] + p2[1]) / 2);
-      const key = `${cx},${cyBase}`;
-      const nth = labelSeen.get(key) || 0;
-      labelSeen.set(key, nth + 1);
-      const cy = cyBase + nth * 18;
-      inner += `<bpmndi:BPMNLabel><dc:Bounds x="${cx - 55}" y="${cy - 7}" width="110" height="14" /></bpmndi:BPMNLabel>`;
+    if (e.label && e.labelRect) {
+      const r = e.labelRect;
+      inner += `<bpmndi:BPMNLabel><dc:Bounds x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" /></bpmndi:BPMNLabel>`;
     }
     out.push(`      <bpmndi:BPMNEdge id="${esc(e.id)}_di" bpmnElement="${esc(e.id)}">${inner}</bpmndi:BPMNEdge>`);
   }

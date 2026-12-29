@@ -154,10 +154,12 @@ Exit codes — **generator**: `0` sukses · `1` outline error · `2` di luar aut
 **Lint**: `0` bersih (warning boleh ada) · `1` pelanggaran keras · `2` butuh jawaban
 user — bila temuan 1 & 2 campur, **exit 2 yang menang** dan semua temuan tetap dicetak.
 
-10 aturan validator: 1 kelengkapan DI · 2 gateway split berlabel (converging bebas) ·
+12 aturan validator: 1 kelengkapan DI · 2 gateway split berlabel (converging bebas) ·
 3 reachability start→end · 4 tanpa node menggantung · 5 setia pada outline (node, lane,
-flow) · 6 tanpa overlap · 7 edge ortogonal · 8 edge tak menembus shape · 9 node dalam
-lane-nya · 10 label muat di kotak. **Kebijakan: wajib PASS sebelum diserahkan/publish.**
+flow) · 6 tanpa overlap shape · 7 edge ortogonal · 8 edge tak menembus shape · 9 node
+dalam lane-nya · 10 label muat di kotak · **11 tanpa segmen garis yang tumpang tindih** ·
+**12 label bebas dari shape & garis flow lain** (11-12: spec anti-halu 2026-12-28 — vonis
+user "tidak lolos" pilot v2). **Kebijakan: wajib PASS sebelum diserahkan/publish.**
 Lint outline (L1–L7) dijalankan **sebelum** konfirmasi & generate — bukan pengganti
 validator (lint memeriksa outline; validator memeriksa diagram vs outline).
 

@@ -159,6 +159,7 @@ def parse_bpmn(xml_text):
     lanes = {}
     shape_of = {}
     edges = []
+    labels = {}
     participant_ids = set()
 
     for elem in root.iter():
@@ -190,7 +191,13 @@ def parse_bpmn(xml_text):
                    for w in elem if _local(w.tag) == 'waypoint']
             if be:
                 edges.append({'flow': be, 'waypoints': wps})
+            for c in elem:
+                if _local(c.tag) == 'BPMNLabel' and be:
+                    b = next((x for x in c if _local(x.tag) == 'Bounds'), None)
+                    if b is not None:
+                        labels[be] = {'x': float(b.get('x')), 'y': float(b.get('y')),
+                                      'w': float(b.get('width')), 'h': float(b.get('height'))}
 
     return {'process_id': process_id, 'flow_nodes': flow_nodes, 'lane_of': lane_of,
             'lanes': lanes, 'flows': flows, 'shape_of': shape_of, 'edges': edges,
-            'participant_ids': participant_ids}
+            'labels': labels, 'participant_ids': participant_ids}

@@ -51,7 +51,7 @@ class TestValidateGeometry(unittest.TestCase):
     def test_valid_baseline_passes_all_rules(self):
         self.assertEqual(errors(self.o, self.b), [])
         rules = {c['rule'] for c in run_checks(self.o, self.b)}
-        self.assertEqual(rules, set(range(1, 11)))   # aturan 1-10 semuanya dilaporkan
+        self.assertEqual(rules, set(range(1, 13)))   # aturan 1-12 semuanya dilaporkan (11-12: spec anti-halu)
 
     # --- rule 6: overlap ---
 

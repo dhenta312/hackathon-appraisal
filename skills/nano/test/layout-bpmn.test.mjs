@@ -127,3 +127,73 @@ test('branch beda panjang: edge lintas-kolom di-route koridor bawah (orthogonal)
   const corridorY = cross.waypoints.find(([x, y]) => y > maxY);
   assert.ok(corridorY, `segmen koridor harus di bawah semua node (maxY=${maxY})`);
 });
+
+// ---------- geometri bersih (spec anti-halu 2026-12-28: vonis user "tidak lolos") ----------
+
+const segsOf = (L) => {
+  const out = [];
+  for (const e of L.edges)
+    for (let i = 1; i < e.waypoints.length; i++)
+      out.push({ id: e.id, a: e.waypoints[i - 1], b: e.waypoints[i] });
+  return out;
+};
+
+const colinearOverlap = (s1, s2) => {
+  const [[x1, y1], [x2, y2]] = [s1.a, s1.b];
+  const [[x3, y3], [x4, y4]] = [s2.a, s2.b];
+  if (x1 === x2 && x3 === x4 && x1 === x3) {
+    const lo = Math.max(Math.min(y1, y2), Math.min(y3, y4));
+    const hi = Math.min(Math.max(y1, y2), Math.max(y3, y4));
+    return hi - lo > 0.5 ? `V@x=${x1} y[${lo}..${hi}]` : null;
+  }
+  if (y1 === y2 && y3 === y4 && y1 === y3) {
+    const lo = Math.max(Math.min(x1, x2), Math.min(x3, x4));
+    const hi = Math.min(Math.max(x1, x2), Math.max(x3, x4));
+    return hi - lo > 0.5 ? `H@y=${y1} x[${lo}..${hi}]` : null;
+  }
+  return null;
+};
+
+const segHitsRect = (p, q, r) => {
+  const [x1, y1] = p, [x2, y2] = q;
+  if (x1 === x2)
+    return r.x < x1 && x1 < r.x + r.w && Math.max(Math.min(y1, y2), r.y) < Math.min(Math.max(y1, y2), r.y + r.h);
+  if (y1 === y2)
+    return r.y < y1 && y1 < r.y + r.h && Math.max(Math.min(x1, x2), r.x) < Math.min(Math.max(x1, x2), r.x + r.w);
+  return false;
+};
+
+const GEOM_FIXTURES = ['branch-cross-lane', 'spin-back', 'nested-gateway'];
+
+test('geometri bersih: tidak ada dua segmen edge yang tumpang tindih', () => {
+  for (const name of GEOM_FIXTURES) {
+    const L = buildLayout(parseOutline(fixture(name)));
+    const ss = segsOf(L);
+    for (let i = 0; i < ss.length; i++)
+      for (let j = i + 1; j < ss.length; j++) {
+        const o = colinearOverlap(ss[i], ss[j]);
+        assert.ok(!o, `${name}: ${ss[i].id} × ${ss[j].id} tumpang tindih ${o}`);
+      }
+  }
+});
+
+test('geometri bersih: labelRect ada & tidak menimpa shape/edge flow lain', () => {
+  for (const name of GEOM_FIXTURES) {
+    const L = buildLayout(parseOutline(fixture(name)));
+    for (const e of L.edges) {
+      if (!e.label) continue;
+      assert.ok(e.labelRect, `${name}: labelRect wajib ada untuk edge berlabel ${e.id}`);
+      const r = e.labelRect;
+      for (const sh of L.shapes) {
+        const hit = !(r.x + r.w <= sh.x || sh.x + sh.w <= r.x || r.y + r.h <= sh.y || sh.y + sh.h <= r.y);
+        assert.ok(!hit, `${name}: label ${e.id} menimpa shape ${sh.id}`);
+      }
+      for (const e2 of L.edges) {
+        if (e2.id === e.id) continue;
+        for (let i = 1; i < e2.waypoints.length; i++)
+          assert.ok(!segHitsRect(e2.waypoints[i - 1], e2.waypoints[i], r),
+            `${name}: label ${e.id} tertimpa garis ${e2.id}`);
+      }
+    }
+  }
+});

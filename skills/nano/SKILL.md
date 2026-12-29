@@ -162,10 +162,12 @@ yang dilompati**:
    python3 ~/.claude/skills/nano/scripts/validate-bpmn.py <outline.md> <nama>.bpmn  # WAJIB semua PASS, exit 0
    node ~/.claude/skills/nano/scripts/render-bpmn.mjs --files <nama>.bpmn --out docs/bpmn/
    ```
-   Validator (10 aturan): DI lengkap · gateway split berlabel (converging bebas) ·
+   Validator (12 aturan): DI lengkap · gateway split berlabel (converging bebas) ·
    reachable · tanpa node menggantung · **setia pada outline** (node/lane/flow) · tanpa
-   overlap · ortogonal · edge tak menembus shape · node dalam lane · label muat
-   (auto-size kotak). Gagal = perbaiki outline/generator, ulangi — jangan serahkan.
+   overlap shape · ortogonal · edge tak menembus shape · node dalam lane · label muat
+   (auto-size kotak) · **tanpa garis tumpang tindih** · **label bebas dari shape/garis
+   flow lain** (11-12: tambahan spec anti-halu 2026-12-28). Gagal = perbaiki
+   outline/generator, ulangi — jangan serahkan.
 7. **Serahkan PNG ke user untuk cek visual akhir** — nano berjalan di gateway text-only
    dan **tidak bisa melihat PNG**; kerapian dijamin oleh layout deterministik + validator,
    tetapi mata akhirnya milik user. Kotak otomatis menyesuaikan nama yang panjang
